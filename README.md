@@ -1,76 +1,78 @@
 <p align="center"><img src="assets/originais/CFRecRouter_icone_alta_resolucao.png" width="140" alt="CFRecRouter"></p>
 
 <h1 align="center">CFRecRouter</h1>
-<p align="center"><b>Gravador ASIO · Player MIDI-SysEx · MIDI Router</b><br>por <b>Synth Patch Vault</b> · Windows</p>
+<p align="center"><b>ASIO Recorder · MIDI-SysEx Player · MIDI Router</b><br>by <b>Synth Patch Vault</b> · Windows</p>
 
-<p align="center"><img src="docs/tela.jpg" alt="Painel do CFRecRouter" width="100%"></p>
+<p align="center"><img src="docs/tela.jpg" alt="CFRecRouter panel" width="100%"></p>
 
-O **CFRecRouter** junta numa tela só, com cara de equipamento de rack, as ferramentas para gravar amostras de sintetizadores e conversar com eles por MIDI. Feito para quem grava timbres de teclados e módulos (para bancos de samples, MPC etc.) usando uma interface de áudio ASIO, como a Audient iD14.
+**CFRecRouter** brings together, on a single screen styled like rack-mounted gear, the tools to record samples from synthesizers and talk to them over MIDI. It is made for people who sample keyboards and sound modules (for sample banks, MPC, etc.) through an ASIO audio interface such as the Audient iD14.
 
-## O que ele faz
+## What it does
 
-### Gravador ASIO
-- Grava direto pelo driver **ASIO** da interface de áudio, em **WAV 44,1 kHz / 24-bit estéreo**.
-- Salva sozinho em **Músicas\Amostras** ao apertar STOP, com data e hora no nome.
-- Grava em disco durante a captura: se faltar luz, perde no máximo uns 2 segundos.
-- **Medidores de LED** com pico e indicador de CLIP, e uma faixa que diz em palavras se o sinal está chegando, fraco, ok ou estourando.
-- **Mapa de entradas**: mostra ao mesmo tempo quais entradas têm sinal (analógicas, ADAT 1–8 e Loopback na iD14) e troca de par com um clique.
-- Ao parar: **limitador** com lookahead (sem distorção), **normalização** para 0 / −0,3 / −1 dBFS e **detector de clipes na fonte**, que avisa quando o áudio já chegou cortado.
-- **Conferência**: player com forma de onda da última gravação (clique para pular), lista das últimas gravações e botão para abrir a pasta.
+### ASIO Recorder
+- Records straight from the audio interface's **ASIO** driver, as **WAV 44.1 kHz / 24-bit stereo**.
+- Saves automatically to **Music\Amostras** when you press STOP, with date and time in the file name.
+- Writes to disk while recording: if the power goes out, you lose at most about 2 seconds.
+- **LED meters** with peak hold and CLIP indicator, plus a status line that tells you in words whether the signal is missing, low, OK or clipping.
+- **Input map**: shows at a glance which inputs have signal (analog, ADAT 1–8 and Loopback on the iD14) and switches pairs with one click.
+- On stop: lookahead **limiter** (no distortion), **normalization** to 0 / −0.3 / −1 dBFS, and a **source clip detector** that warns when the audio was already clipped on the way in.
+- **Review**: waveform player for the last recording (click to jump), list of recent takes, and a button that opens the folder with the last take selected.
 
-### Player MIDI
-- Toca arquivos **.mid** (formatos 0 e 1, .rmi) nos aparelhos ligados por cabo no patchbay.
-- Andamento de 25% a 200% num fader, repetição, e retomada correta de programa, controles e pitch bend ao pular.
-- Pode enviar o SysEx do próprio arquivo e esperar cada aparelho terminar de receber (necessário para atualizações de firmware distribuídas em .mid).
+### MIDI Player
+- Plays **.mid** files (formats 0 and 1, .rmi) to the devices patched with a cable.
+- Tempo from 25% to 200% on a fader, loop, and correct program, controller and pitch-bend chase when seeking.
+- Can send the file's own SysEx and wait for each device to finish receiving it (needed for firmware updates distributed as .mid).
 
-### Envio SysEx
-- Envia arquivos **.syx** (ou só o SysEx de um .mid), com barra de progresso, estimativa de tempo e reconhecimento do fabricante.
-- **Perfis de velocidade por aparelho**, para teclados antigos receberem sem erro: Roland D-50 / D-550, Roland JV / XP, Waldorf microQ, Kawai K3 / K3M, Yamaha AN1x, Alesis Ion e genérico.
+### SysEx Sender
+- Sends **.syx** files (or just the SysEx in a .mid) with a progress bar, time estimate and manufacturer detection.
+- **Per-device speed profiles** so vintage synths receive data safely: Roland D-50 / D-550, Roland JV / XP, Waldorf microQ, Kawai K3 / K3M, Yamaha AN1x, Alesis Ion and generic.
 
 ### MIDI Router
-- **Patchbay** com tomadas DIN: arraste um cabo de uma fonte (teclado controlador, Player, Envio SysEx) até um ou mais aparelhos.
-- Por cabo: canal de saída, transposição e bloqueio de Clock, SysEx, Aftertouch, Program Change ou Pitch Bend.
-- Botão **PÂNICO** (All Notes Off em todas as saídas) e monitor da última mensagem MIDI.
+- **Patchbay** with DIN sockets: drag a cable from a source (controller keyboard, Player, SysEx Sender) to one or more devices.
+- Per cable: output channel, transpose, and blocking of Clock, SysEx, Aftertouch, Program Change or Pitch Bend.
+- **PANIC** button (All Notes Off on every output) and a monitor of the last MIDI message.
 
-## Baixar e usar
+## Download and use
 
-1. Baixe o **CFRecRouter_Portatil.zip** em [Releases](../../releases/latest) (somente Windows 10/11, 64 bits).
-2. Descompacte e dê dois cliques em **CFRecRouter.exe**. Não precisa instalar nada, nem Python.
-3. Abre numa janela própria do **Google Chrome** ou do **Microsoft Edge** (necessários para o MIDI). Fechar essa janela encerra o programa.
+1. Download **CFRecRouter_Portatil.zip** from [Releases](../../releases/latest) (Windows 10/11, 64-bit only).
+2. Unzip it and double-click **CFRecRouter.exe**. Nothing to install, not even Python.
+3. It opens in its own **Google Chrome** or **Microsoft Edge** window (required for Web MIDI). Closing that window quits the program.
 
-O `.exe` não tem assinatura digital: na primeira vez o Windows pode avisar "editor desconhecido". Clique em **Mais informações → Executar assim mesmo**.
+The `.exe` is not digitally signed: the first time, Windows may warn about an "unknown publisher". Click **More info → Run anyway**. Keep the `app` and `runtime` folders next to the `.exe`.
 
-| Atalho | Ação |
+| Shortcut | Action |
 |---|---|
-| **Espaço** | gravar / parar |
-| **P** | tocar / pausar o Player MIDI |
-| **L** | ouvir a última gravação |
-| Knobs | arrastar para cima/baixo, roda do mouse ou clique nos lados |
+| **Space** | record / stop |
+| **P** | play / pause the MIDI Player |
+| **L** | listen to the last recording |
+| Knobs | drag up/down, mouse wheel, or click on either side |
 
-Problemas? Rode `Diagnostico (abre com console).bat` da pasta do programa. O registro de erros fica em `%LOCALAPPDATA%\CFRecRouter\cfrecrouter.log`.
+Having trouble? Run `Diagnostico (abre com console).bat` from the program folder to see its messages. The error log is at `%LOCALAPPDATA%\CFRecRouter\cfrecrouter.log`.
 
-## Requisitos
-- Windows 10 ou 11, 64 bits.
-- Interface de áudio com driver **ASIO** (desenvolvido e ajustado para a Audient iD14 MkII).
-- Google Chrome ou Microsoft Edge.
-- Para o MIDI: aparelhos ligados por interface MIDI USB ou teclado controlador USB.
+The interface is currently in Portuguese.
 
-## Para desenvolvedores
+## Requirements
+- Windows 10 or 11, 64-bit.
+- Audio interface with an **ASIO** driver (developed and tuned for the Audient iD14 MkII).
+- Google Chrome or Microsoft Edge.
+- For MIDI: devices connected through a USB MIDI interface or a USB controller keyboard.
 
-| Pasta | Conteúdo |
+## For developers
+
+| Folder | Contents |
 |---|---|
-| `src/` | motor em Python (`cfrecrouter.py`) e interface (`cfrecrouter.html`, gerada) |
-| `tools/` | fontes da interface e o gerador `build.py` |
-| `launcher/` | código em C do `CFRecRouter.exe` |
-| `build/` | montagem da pasta portátil (Linux) e do `.exe` de arquivo único com PyInstaller (Windows) |
-| `docs/` | [decisões e aprendizados](docs/DECISOES.md), proposta visual aprovada e capturas de tela |
-| `assets/` | logomarca, ícone em alta resolução e `.ico` originais |
-| `versions/` | versões anteriores |
+| `src/` | Python engine (`cfrecrouter.py`) and interface (`cfrecrouter.html`, generated) |
+| `tools/` | interface sources and the `build.py` generator |
+| `launcher/` | C source of `CFRecRouter.exe` |
+| `build/` | portable-folder build (Linux) and single-file `.exe` build with PyInstaller (Windows) |
+| `docs/` | [design decisions and lessons learned](docs/DECISOES.md) (Portuguese), approved visual proposal and screenshots |
+| `assets/` | original logo, high-resolution icon and `.ico` |
+| `versions/` | earlier versions |
 
-Rodar direto do código: `python src/cfrecrouter.py` (precisa de `pip install sounddevice soundfile numpy`). Sem interface de áudio: `python src/cfrecrouter.py --demo`.
+Run from source: `python src/cfrecrouter.py` (requires `pip install sounddevice soundfile numpy`). Without an audio interface: `python src/cfrecrouter.py --demo`.
 
-Histórico de versões: [CHANGELOG.md](CHANGELOG.md).
+Version history: [CHANGELOG.md](CHANGELOG.md).
 
 ---
 
-© Synth Patch Vault. Desenvolvido com o Claude, da Anthropic.
+© Synth Patch Vault. Built with Claude, by Anthropic.
