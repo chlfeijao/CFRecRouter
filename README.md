@@ -36,6 +36,17 @@ Registro de erros: `%LOCALAPPDATA%\CFRecRouter\cfrecrouter.log`.
 - **Rodar direto em Python:** `Iniciar sem exe (Python).bat` ou `python src/cfrecrouter.py` (`--demo` gera um sinal de teste sem placa).
 - **Editar a interface:** altere `tools/template.html`, `tools/router.js` ou `tools/grav.js` e rode `python tools/build.py`.
 
+## Arquivos de imagem
+
+| Arquivo | O que é |
+|---|---|
+| `CFRecRouter.ico` | ícone do app (janela e executável) |
+| `assets/originais/` | logomarca Synth Patch Vault, ícone em alta resolução e .ico originais |
+| `assets/logo_placa_recorte.png` | recorte da logomarca usado na placa do chassi |
+| `tools/logo.jpg`, `tools/icon_painel.jpg`, `tools/fav.png` | versões embutidas na interface |
+| `docs/tela.jpg`, `docs/cabecalho.jpg` | capturas da Rev. 4.1 |
+| `docs/proposta_visual_aprovada.jpg`, `docs/proposta_visual.html` | proposta visual aprovada (13/12/2026) |
+
 ## Histórico
 
 Veja [CHANGELOG.md](CHANGELOG.md).

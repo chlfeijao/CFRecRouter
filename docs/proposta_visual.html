@@ -1,0 +1,453 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<title>Proposta visual — Synth Patch Vault</title>
+<style>
+:root{
+  --font:"Bahnschrift","DIN Alternate","TeX Gyre Heros Cn","Arial Narrow",sans-serif;
+  --mono:"DejaVu Sans Mono",Consolas,monospace;
+  --ink:#15171a;          /* serigrafia escura sobre o aço */
+  --cy:#7ff3ff; --vi:#b18cff; --pk:#ff8fcf; --am:#ffbf5a;
+}
+*{box-sizing:border-box}
+html,body{margin:0;background:#15171a}
+body{padding:26px 0;font-family:var(--font);color:var(--ink)}
+
+/* ---------------- chassi ---------------- */
+.rack{width:1600px;margin:0 auto;display:grid;grid-template-columns:46px 1fr 46px;filter:drop-shadow(0 30px 40px rgba(0,0,0,.7))}
+.ear{background:linear-gradient(90deg,#5d6268,#7b8087 40%,#6a6f75);border-radius:6px;position:relative;
+  box-shadow:inset 0 1px 0 rgba(255,255,255,.35),inset 0 -2px 3px rgba(0,0,0,.4)}
+.ear .slot{position:absolute;left:12px;width:22px;height:34px;border-radius:11px;background:#0d0e10;box-shadow:inset 0 3px 4px #000,0 1px 0 rgba(255,255,255,.3)}
+.face{position:relative;border-radius:4px;padding:22px 26px 24px;overflow:hidden;
+  background:
+    linear-gradient(112deg,rgba(255,255,255,.16) 0%,rgba(255,255,255,0) 32%,rgba(255,255,255,.07) 55%,rgba(255,255,255,0) 75%),
+    url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='900' height='900'><filter id='f'><feTurbulence type='fractalNoise' baseFrequency='0.0025 0.75' numOctaves='3' seed='7'/><feColorMatrix type='saturate' values='0'/></filter><rect width='100%' height='100%' filter='url(%23f)' opacity='.62'/></svg>"),
+    linear-gradient(180deg,#979ca3 0%,#888e95 40%,#7c8289 100%);
+  background-blend-mode:normal,overlay,normal;
+  box-shadow:inset 0 2px 0 rgba(255,255,255,.55),inset 0 -2px 0 rgba(0,0,0,.35),inset 2px 0 0 rgba(255,255,255,.2),inset -2px 0 0 rgba(0,0,0,.2)}
+
+.screw{width:15px;height:15px;border-radius:50%;position:absolute;
+  background:radial-gradient(circle at 35% 30%,#fbfcfd,#b4b9be 40%,#6c7177 78%,#4a4e53);
+  box-shadow:0 1px 2px rgba(0,0,0,.65),0 0 0 1px rgba(0,0,0,.25)}
+.screw::before,.screw::after{content:"";position:absolute;left:50%;top:50%;width:9px;height:2px;margin:-1px 0 0 -4.5px;background:#3a3d41;border-radius:1px;box-shadow:0 1px 0 rgba(255,255,255,.4)}
+.screw::before{transform:rotate(30deg)} .screw::after{transform:rotate(120deg)}
+
+/* gravação / serigrafia */
+.eng{color:var(--ink);text-shadow:0 1px 0 rgba(255,255,255,.42);text-transform:uppercase;letter-spacing:.16em;font-weight:700}
+.lbl{font-size:11px;letter-spacing:.18em;text-transform:uppercase;font-weight:700;color:#23262a;text-shadow:0 1px 0 rgba(255,255,255,.4)}
+.sub-lbl{font-size:10px;letter-spacing:.14em;color:#33373c;text-transform:uppercase;text-shadow:0 1px 0 rgba(255,255,255,.35)}
+
+/* módulos (sulco usinado) */
+.mod{position:relative;border-radius:12px;padding:30px 20px 18px;
+  box-shadow:inset 0 1px 2px rgba(0,0,0,.45),0 1px 0 rgba(255,255,255,.5),inset 0 0 0 1px rgba(0,0,0,.18)}
+.mod>.title{position:absolute;top:-1px;left:18px;transform:translateY(-50%);padding:0 10px;font-size:13px;letter-spacing:.28em;
+  background:linear-gradient(180deg,#8f959c,#8a9097);border-radius:4px}
+
+/* ---------------- cabeçalho ---------------- */
+.head{display:grid;grid-template-columns:330px 1fr auto;gap:26px;align-items:center;margin-bottom:26px}
+.plate{position:relative;height:176px;border-radius:10px;overflow:hidden;
+  background:radial-gradient(ellipse at 50% 45%,#30353d 0%,#1d2025 55%,#121417 100%);
+  box-shadow:0 0 0 2px #0b0c0e,0 0 0 3px rgba(255,255,255,.35),inset 0 1px 0 rgba(255,255,255,.18),inset 0 -6px 12px rgba(0,0,0,.6),0 6px 10px rgba(0,0,0,.45)}
+.plate img{position:absolute;left:50%;top:50%;height:172px;transform:translate(-50%,-50%);
+  -webkit-mask-image:radial-gradient(ellipse 62% 60% at 50% 50%,#000 62%,transparent 100%);mask-image:radial-gradient(ellipse 62% 60% at 50% 50%,#000 62%,transparent 100%)}
+.plate .screw{width:11px;height:11px}
+.plate .screw::before,.plate .screw::after{width:6px;margin-left:-3px}
+.model h1{margin:0;font-size:31px;letter-spacing:.2em;font-weight:800}
+.model .m2{margin-top:10px;font-size:13px;letter-spacing:.3em}
+.model .m3{margin-top:14px;display:flex;gap:22px;align-items:center}
+.pled{display:flex;align-items:center;gap:8px}
+.led{width:11px;height:11px;border-radius:50%;background:radial-gradient(circle at 40% 35%,#5d6066,#26282c);box-shadow:inset 0 1px 2px rgba(0,0,0,.7),0 1px 0 rgba(255,255,255,.4)}
+.led.g{background:radial-gradient(circle at 40% 35%,#d8ffe6,#3cff86 40%,#0f9f45);box-shadow:0 0 8px #3cff86,0 0 18px rgba(60,255,134,.5),0 1px 0 rgba(255,255,255,.4)}
+.led.r{background:radial-gradient(circle at 40% 35%,#ffe1dc,#ff4a32 40%,#a5150a);box-shadow:0 0 8px #ff4a32,0 0 18px rgba(255,74,50,.55)}
+.led.c{background:radial-gradient(circle at 40% 35%,#e9ffff,#5cf0ff 40%,#0f8aa3);box-shadow:0 0 8px #5cf0ff,0 0 16px rgba(92,240,255,.5)}
+.led.a{background:radial-gradient(circle at 40% 35%,#fff3dc,#ffb43c 40%,#a2650a);box-shadow:0 0 8px #ffb43c,0 0 16px rgba(255,180,60,.5)}
+.panic-wrap{display:flex;flex-direction:column;align-items:center;gap:10px}
+.guard{width:112px;height:84px;border-radius:12px;display:grid;place-items:center;
+  background:linear-gradient(180deg,#2b2e33,#16181b);box-shadow:0 0 0 2px #0b0c0e,0 6px 12px rgba(0,0,0,.55),inset 0 1px 0 rgba(255,255,255,.15)}
+.panic{width:86px;height:58px;border-radius:9px;display:grid;place-items:center;color:#fff3f0;font-weight:800;letter-spacing:.14em;font-size:14px;
+  background:linear-gradient(180deg,#ff6b55,#d8230f 55%,#9e1406);text-shadow:0 1px 1px rgba(0,0,0,.5);
+  box-shadow:0 5px 0 #5c0b03,0 8px 10px rgba(0,0,0,.5),inset 0 1px 0 rgba(255,255,255,.45),inset 0 -3px 6px rgba(0,0,0,.25)}
+
+/* ---------------- displays (VFD) ---------------- */
+.bezel{border-radius:10px;padding:6px;background:linear-gradient(180deg,#2c3035,#121417);
+  box-shadow:0 1px 0 rgba(255,255,255,.55),0 -1px 0 rgba(0,0,0,.35),inset 0 1px 0 rgba(255,255,255,.12)}
+.vfd{position:relative;border-radius:6px;overflow:hidden;color:var(--cy);font-family:var(--mono);
+  background:radial-gradient(ellipse at 50% -20%,#123036 0%,#071316 55%,#040a0c 100%);
+  box-shadow:inset 0 4px 12px rgba(0,0,0,.95),inset 0 0 0 1px rgba(127,243,255,.06);
+  text-shadow:0 0 5px rgba(110,240,255,.85),0 0 14px rgba(90,200,255,.45)}
+.vfd::before{content:"";position:absolute;inset:0;pointer-events:none;
+  background:repeating-linear-gradient(0deg,rgba(0,0,0,.18) 0 1px,transparent 1px 3px)}
+.vfd::after{content:"";position:absolute;inset:0;pointer-events:none;
+  background:linear-gradient(168deg,rgba(255,255,255,.10) 0%,rgba(255,255,255,0) 38%)}
+.dim{color:rgba(127,243,255,.45);text-shadow:0 0 4px rgba(110,240,255,.35)}
+.vfd.amber{color:#ffc76a;text-shadow:0 0 5px rgba(255,190,90,.85),0 0 14px rgba(255,160,60,.4);background:radial-gradient(ellipse at 50% -20%,#2a1d0a,#110b04 60%,#0a0703)}
+
+/* ---------------- gravador ---------------- */
+.recrow{display:grid;grid-template-columns:420px 1fr 380px;gap:24px}
+.main-vfd{padding:14px 18px;height:170px}
+.main-vfd .st{display:flex;justify-content:space-between;font-size:13px;letter-spacing:.12em}
+.main-vfd .st .r{color:#ff6d5a;text-shadow:0 0 6px rgba(255,90,70,.9),0 0 16px rgba(255,60,40,.5)}
+.main-vfd .big{font-size:62px;letter-spacing:.02em;margin:8px 0 6px;line-height:1}
+.main-vfd .big small{font-size:32px}
+.main-vfd .fn{font-size:13px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.main-vfd .fi{font-size:12px;margin-top:5px}
+.recarea{display:flex;align-items:center;gap:24px;margin-top:20px}
+.recbtn{width:112px;height:112px;border-radius:50%;flex:none;position:relative;
+  background:radial-gradient(circle at 40% 30%,#ffffff,#c9ced3 25%,#80868c 55%,#4b5056 80%,#2e3135);
+  box-shadow:0 8px 14px rgba(0,0,0,.55),0 2px 3px rgba(0,0,0,.6),inset 0 -2px 3px rgba(0,0,0,.4)}
+.recbtn::before{content:"";position:absolute;inset:11px;border-radius:50%;background:#16181b;box-shadow:inset 0 3px 6px #000}
+.recbtn i{position:absolute;inset:17px;border-radius:50%;
+  background:radial-gradient(circle at 42% 34%,#ffd2c8 0%,#ff5b43 22%,#e8200a 55%,#8e0f03 100%);
+  box-shadow:0 0 24px rgba(255,50,25,.85),0 0 50px rgba(255,40,20,.45),inset 0 -6px 10px rgba(0,0,0,.35),inset 0 3px 4px rgba(255,255,255,.35)}
+.recbtn i::after{content:"";position:absolute;left:22%;top:12%;width:44%;height:26%;border-radius:50%;background:linear-gradient(180deg,rgba(255,255,255,.65),rgba(255,255,255,0))}
+.rec-lbl b{display:block;font-size:18px;letter-spacing:.24em}
+.kbd{display:inline-block;margin-top:8px;padding:2px 8px;border-radius:4px;font-size:10px;letter-spacing:.16em;color:#2a2d31;
+  background:linear-gradient(180deg,#c9cdd1,#a9aeb3);box-shadow:0 2px 0 #6c7176,inset 0 1px 0 rgba(255,255,255,.7)}
+
+/* janela de medidores */
+.meterwin{padding:14px 16px 10px}
+.mrow{display:grid;grid-template-columns:20px 1fr 64px 46px;gap:10px;align-items:center;margin:6px 0}
+.mrow b{font-size:13px}
+.ladder{display:flex;gap:2px;height:16px}
+.ladder i{flex:1;border-radius:1.5px;background:#0f2416}
+.ladder i.on{background:#2cff7a;box-shadow:0 0 6px rgba(44,255,122,.75)}
+.ladder i.y{background:#3a3208} .ladder i.y.on{background:#ffd23c;box-shadow:0 0 6px rgba(255,210,60,.8)}
+.ladder i.rr{background:#3a0f0a} .ladder i.rr.on{background:#ff4a32;box-shadow:0 0 6px rgba(255,74,50,.8)}
+.ladder i.pk{background:#ffd23c;box-shadow:0 0 6px rgba(255,210,60,.9)}
+.dbv{font-size:15px;text-align:right}
+.cliplbl{font-size:10px;text-align:center;letter-spacing:.12em;padding:3px 0;border-radius:3px;color:#5a2620;background:#200a08;text-shadow:none}
+.scale{display:flex;justify-content:space-between;margin:2px 120px 0 30px;font-size:10px}
+.sigline{margin-top:9px;padding-top:8px;border-top:1px solid rgba(127,243,255,.15);font-size:12.5px;display:flex;gap:12px;align-items:center}
+.sigline .ok{color:#7dffae;text-shadow:0 0 6px rgba(80,255,150,.8)}
+
+.inputs{display:grid;grid-template-columns:repeat(6,1fr);gap:12px;margin-top:20px}
+.inb{display:flex;flex-direction:column;align-items:center;gap:7px}
+.minil{display:flex;gap:2px}
+.minil i{width:5px;height:9px;border-radius:1px;background:#0f2416;box-shadow:inset 0 0 0 1px rgba(0,0,0,.5)}
+.minil i.on{background:#2cff7a;box-shadow:0 0 5px rgba(44,255,122,.8)}
+.minil i.y.on{background:#ffd23c;box-shadow:0 0 5px rgba(255,210,60,.8)}
+.pbtn{width:100%;height:46px;border-radius:7px;position:relative;display:grid;place-items:center;
+  font-size:12px;letter-spacing:.12em;color:#c9ced3;font-weight:700;
+  background:linear-gradient(180deg,#43474e,#2a2d32 55%,#1f2226);
+  box-shadow:0 4px 0 #0e0f11,0 7px 9px rgba(0,0,0,.45),inset 0 1px 0 rgba(255,255,255,.2),inset 0 -2px 3px rgba(0,0,0,.35)}
+.pbtn::before{content:"";position:absolute;top:6px;left:50%;width:22px;height:3px;margin-left:-11px;border-radius:2px;background:#2a2d31;box-shadow:inset 0 1px 1px #000}
+.pbtn span{margin-top:6px}
+.pbtn.sel{transform:translateY(3px);box-shadow:0 1px 0 #0e0f11,0 3px 5px rgba(0,0,0,.45),inset 0 1px 0 rgba(255,255,255,.2),0 0 18px rgba(92,240,255,.25);color:#eaffff}
+.pbtn.sel::before{background:#5cf0ff;box-shadow:0 0 8px #5cf0ff,0 0 14px rgba(92,240,255,.6)}
+.pbtn.live::before{background:#2cff7a;box-shadow:0 0 6px #2cff7a}
+
+/* processamento */
+.procgrid{display:grid;grid-template-columns:1fr 1fr;gap:10px 18px;align-items:start}
+.ctl{display:flex;flex-direction:column;align-items:center;gap:8px}
+.ctl .lbl{text-align:center}
+/* chave alavanca */
+.tog{position:relative;width:58px;height:66px}
+.tog .plate2{position:absolute;left:4px;top:13px;width:50px;height:40px;border-radius:6px;background:linear-gradient(180deg,#c4c8cd,#8b9096);box-shadow:inset 0 1px 0 rgba(255,255,255,.7),0 2px 3px rgba(0,0,0,.45)}
+.tog .nut{position:absolute;left:15px;top:19px;width:28px;height:28px;clip-path:polygon(25% 3%,75% 3%,100% 50%,75% 97%,25% 97%,0 50%);
+  background:linear-gradient(160deg,#ffffff,#b9bec3 35%,#6b7076 70%,#9ea3a8)}
+.tog .hole{position:absolute;left:22px;top:26px;width:14px;height:14px;border-radius:50%;background:radial-gradient(circle,#0b0c0e 55%,#3a3d42)}
+.tog .lever{position:absolute;left:24px;width:10px;height:34px;border-radius:5px;
+  background:linear-gradient(90deg,#6f747a,#ffffff 35%,#c9cdd2 55%,#7b8086);box-shadow:3px 6px 6px rgba(0,0,0,.45)}
+.tog .lever::after{content:"";position:absolute;left:-3px;width:16px;height:16px;border-radius:50%;background:radial-gradient(circle at 35% 30%,#ffffff,#c2c7cc 45%,#6f747a)}
+.tog.up .lever{top:-2px}   .tog.up .lever::after{top:-6px}
+.tog.dn .lever{top:34px}   .tog.dn .lever::after{bottom:-6px}
+.onoff{display:flex;flex-direction:column;align-items:center;gap:8px;font-size:9px;letter-spacing:.16em}
+/* knob */
+.knob{position:relative;width:104px;height:96px}
+.knob svg{position:absolute;inset:0}
+.knob .sk{position:absolute;left:22px;top:18px;width:60px;height:60px;border-radius:50%;
+  background:repeating-conic-gradient(from 0deg,#141518 0 5deg,#2d3035 5deg 10deg);
+  box-shadow:0 8px 12px rgba(0,0,0,.5),0 2px 3px rgba(0,0,0,.6),inset 0 0 0 1px rgba(255,255,255,.08)}
+.knob .cap{position:absolute;left:29px;top:25px;width:46px;height:46px;border-radius:50%;
+  background:radial-gradient(circle at 50% 50%,rgba(255,255,255,0) 40%,rgba(0,0,0,.25) 100%),
+    conic-gradient(from 200deg,#8d9399,#f2f4f6 15%,#a3a9af 32%,#e3e6e9 50%,#8a9096 68%,#f7f8f9 84%,#8d9399);
+  box-shadow:inset 0 1px 1px rgba(255,255,255,.8),inset 0 -2px 3px rgba(0,0,0,.35)}
+.knob .ptr{position:absolute;left:51px;top:26px;width:3px;height:19px;border-radius:2px;background:#16181b;transform-origin:1.5px 22px;
+  transform:rotate(var(--a));box-shadow:0 1px 0 rgba(255,255,255,.5)}
+.knob .val{position:absolute;left:0;right:0;bottom:-2px;text-align:center;font-size:11px;letter-spacing:.08em;font-weight:700}
+
+.verify{margin-top:16px}
+.wave{height:66px;padding:6px 10px;display:flex;align-items:center}
+.wave svg{width:100%;height:100%}
+.vrow{display:flex;align-items:center;gap:12px;margin-top:10px}
+.sbtn{width:44px;height:36px;border-radius:7px;display:grid;place-items:center;color:#d7dbdf;
+  background:linear-gradient(180deg,#43474e,#24272b);box-shadow:0 3px 0 #0e0f11,0 6px 8px rgba(0,0,0,.45),inset 0 1px 0 rgba(255,255,255,.2)}
+.sbtn.g{color:#0d1a12;background:linear-gradient(180deg,#9dffc6,#38d982 55%,#1f9a58);box-shadow:0 3px 0 #0f4a2a,0 6px 8px rgba(0,0,0,.45),inset 0 1px 0 rgba(255,255,255,.6),0 0 16px rgba(56,217,130,.45)}
+
+/* ---------------- linha de baixo ---------------- */
+.low{display:grid;grid-template-columns:860px 1fr;gap:24px;margin-top:30px}
+.patch{position:relative;border-radius:10px;height:440px;padding:22px 24px;
+  background:linear-gradient(180deg,#24272c,#17191c);
+  box-shadow:0 0 0 2px #0b0c0e,0 1px 0 3px rgba(255,255,255,.35),inset 0 2px 8px rgba(0,0,0,.7)}
+.patch .hdr{display:flex;justify-content:space-between;color:#cfd3d7;font-size:11px;letter-spacing:.24em;font-weight:700;margin-bottom:18px}
+.patch .hdr span{color:#7f858c;font-weight:600}
+.jcol{position:absolute;top:58px;display:flex;flex-direction:column;gap:16px}
+.jcol.in{left:24px} .jcol.out{right:24px;align-items:flex-end}
+.jack{display:flex;align-items:center;gap:14px;color:#e3e6e9;font-size:14px;letter-spacing:.06em}
+.jcol.out .jack{flex-direction:row-reverse}
+.jack small{display:block;color:#7f868d;font-size:10px;letter-spacing:.18em;margin-top:3px}
+.din{width:58px;height:58px;border-radius:50%;position:relative;flex:none;
+  background:radial-gradient(circle at 38% 30%,#ffffff,#b8bdc2 35%,#6f747a 70%,#3e4247);
+  box-shadow:0 3px 6px rgba(0,0,0,.6)}
+.din::before{content:"";position:absolute;inset:9px;border-radius:50%;
+  background:
+   radial-gradient(circle at 30% 50%,#9aa0a6 0 2px,transparent 2.6px),
+   radial-gradient(circle at 35.5% 33%,#9aa0a6 0 2px,transparent 2.6px),
+   radial-gradient(circle at 50% 27%,#9aa0a6 0 2px,transparent 2.6px),
+   radial-gradient(circle at 64.5% 33%,#9aa0a6 0 2px,transparent 2.6px),
+   radial-gradient(circle at 70% 50%,#9aa0a6 0 2px,transparent 2.6px),
+   radial-gradient(circle at 50% 50%,#0a0b0c 0 60%,#1c1e21 100%);
+  box-shadow:inset 0 3px 6px #000}
+.din::after{content:"";position:absolute;left:50%;bottom:11px;width:6px;height:5px;margin-left:-3px;background:#2a2d31;border-radius:1px}
+.boot{position:absolute;inset:4px;border-radius:50%;z-index:2;
+  background:radial-gradient(circle at 40% 32%,rgba(255,255,255,.55),rgba(255,255,255,0) 35%),radial-gradient(circle,var(--k) 0 55%,color-mix(in srgb,var(--k) 55%,#000) 100%);
+  box-shadow:0 4px 8px rgba(0,0,0,.6),inset 0 -3px 5px rgba(0,0,0,.35)}
+.boot::after{content:"MIDI";position:absolute;inset:0;display:grid;place-items:center;font-size:8px;letter-spacing:.14em;color:rgba(0,0,0,.45);font-weight:800}
+.prof{font-family:var(--mono);font-size:11px;padding:3px 7px;border-radius:4px}
+.vsep{color:#6e757c;font-size:10px;letter-spacing:.24em;margin:2px 0 -8px 4px}
+#cables{position:absolute;inset:0;pointer-events:none;z-index:1;overflow:visible}
+.chip{position:absolute;z-index:3;font-family:var(--mono);font-size:11px;padding:2px 7px;border-radius:4px;background:#0b0c0e;border:1px solid currentColor}
+
+.rightcol{display:flex;flex-direction:column;gap:26px}
+.pvfd{padding:12px 16px}
+.pvfd .l1{display:flex;justify-content:space-between;font-size:14px}
+.pvfd .l2{display:flex;justify-content:space-between;font-size:12px;margin-top:6px}
+.seek{margin-top:10px;height:6px;border-radius:3px;background:rgba(127,243,255,.12);position:relative}
+.seek i{position:absolute;left:0;top:0;bottom:0;width:44%;border-radius:3px;background:var(--cy);box-shadow:0 0 8px rgba(110,240,255,.8)}
+.trans{display:flex;gap:12px;align-items:center;margin-top:18px}
+.tbtn{width:54px;height:44px;border-radius:8px;display:grid;place-items:center;color:#d7dbdf;
+  background:linear-gradient(180deg,#4a4e55,#2a2d32 55%,#1f2226);box-shadow:0 4px 0 #0e0f11,0 7px 9px rgba(0,0,0,.45),inset 0 1px 0 rgba(255,255,255,.22)}
+.tbtn.play{color:#2a0f1f;background:linear-gradient(180deg,#ffd0ea,#ff8fcf 45%,#d4579e);box-shadow:0 4px 0 #6b2350,0 7px 9px rgba(0,0,0,.45),inset 0 1px 0 rgba(255,255,255,.7),0 0 18px rgba(255,143,207,.45)}
+.tbtn.on{color:#ff8fcf;box-shadow:0 1px 0 #0e0f11,0 3px 5px rgba(0,0,0,.45),inset 0 1px 0 rgba(255,255,255,.22),0 0 12px rgba(255,143,207,.3);transform:translateY(3px)}
+.fader{flex:1;position:relative;height:60px;margin-left:10px}
+.fader .slot{position:absolute;left:0;right:0;top:24px;height:8px;border-radius:4px;background:#0d0e10;box-shadow:inset 0 2px 3px #000,0 1px 0 rgba(255,255,255,.45)}
+.fader .tk{position:absolute;left:0;right:0;top:40px;height:10px;
+  background:repeating-linear-gradient(90deg,#2b2e32 0 1px,transparent 1px 10%)}
+.fader .capf{position:absolute;top:9px;width:30px;height:38px;border-radius:4px;left:calc(50% - 15px);
+  background:repeating-linear-gradient(180deg,#5a5f66 0 2px,#3a3e44 2px 4px),linear-gradient(90deg,#2b2e33,#5a5f66);
+  background-blend-mode:overlay;box-shadow:0 6px 8px rgba(0,0,0,.55),inset 0 1px 0 rgba(255,255,255,.3)}
+.fader .capf::after{content:"";position:absolute;left:3px;right:3px;top:17px;height:3px;background:#f2f4f6;border-radius:1px}
+.fader .lb{position:absolute;left:0;right:0;top:-6px;display:flex;justify-content:space-between;font-size:10px;letter-spacing:.1em;font-weight:700}
+.opts2{display:flex;gap:26px;align-items:flex-end;margin-top:18px}
+
+.prog{height:14px;display:flex;gap:2px;margin-top:10px}
+.prog i{flex:1;border-radius:1px;background:#1b1430}
+.prog i.on{background:#b18cff;box-shadow:0 0 6px rgba(177,140,255,.85)}
+.bigbtn{height:46px;padding:0 22px;border-radius:8px;display:grid;place-items:center;font-size:13px;letter-spacing:.2em;font-weight:800}
+.bigbtn.send{color:#1a1030;background:linear-gradient(180deg,#e2d4ff,#b18cff 45%,#7d55d9);box-shadow:0 4px 0 #3b2470,0 7px 9px rgba(0,0,0,.45),inset 0 1px 0 rgba(255,255,255,.7),0 0 16px rgba(177,140,255,.45)}
+.bigbtn.cancel{color:#d7dbdf;background:linear-gradient(180deg,#4a4e55,#24272b);box-shadow:0 4px 0 #0e0f11,0 7px 9px rgba(0,0,0,.45),inset 0 1px 0 rgba(255,255,255,.2)}
+
+.monitor{padding:12px 18px;font-size:14px;display:flex;justify-content:space-between}
+.foot{display:flex;justify-content:space-between;margin-top:16px;font-size:10px;letter-spacing:.22em}
+</style>
+</head>
+<body>
+<div class="rack">
+  <div class="ear"><div class="slot" style="top:40px"></div><div class="slot" style="bottom:40px"></div></div>
+  <div class="face">
+    <i class="screw" style="left:10px;top:10px"></i><i class="screw" style="right:10px;top:10px"></i>
+    <i class="screw" style="left:10px;bottom:10px"></i><i class="screw" style="right:10px;bottom:10px"></i>
+
+    <!-- ===== CABEÇALHO ===== -->
+    <div class="head">
+      <div class="plate">
+        <img src="../assets/logo_placa_recorte.png" alt="Synth Patch Vault">
+        <i class="screw" style="left:8px;top:8px"></i><i class="screw" style="right:8px;top:8px"></i>
+        <i class="screw" style="left:8px;bottom:8px"></i><i class="screw" style="right:8px;bottom:8px"></i>
+      </div>
+      <div class="model">
+        <h1 class="eng">Gravador / Player MIDI-SysEx / MIDI Router</h1>
+        <div class="m2 eng">Modelo SPV-3 &nbsp;·&nbsp; Rev. 3.2 &nbsp;·&nbsp; ASIO 44,1 kHz / 24-bit</div>
+        <div class="m3">
+          <div class="pled"><span class="led g"></span><span class="lbl">Motor</span></div>
+          <div class="pled"><span class="led c"></span><span class="lbl">MIDI · 3 in / 4 out</span></div>
+          <div class="pled"><span class="led a"></span><span class="lbl">SysEx</span></div>
+          <div class="bezel" style="flex:1;max-width:430px"><div class="vfd" style="padding:7px 12px;font-size:12.5px">AUDIENT USB AUDIO ASIO DRIVER <span class="dim">· 12 IN</span></div></div>
+        </div>
+      </div>
+      <div class="panic-wrap">
+        <div class="guard"><div class="panic">PÂNICO</div></div>
+        <span class="sub-lbl">All notes off</span>
+      </div>
+    </div>
+
+    <!-- ===== GRAVADOR ===== -->
+    <section class="mod">
+      <span class="title eng">Gravador ASIO</span>
+      <div class="recrow">
+        <div>
+          <div class="bezel"><div class="vfd main-vfd">
+            <div class="st"><span class="r">● REC</span><span>ADAT 3–4</span><span class="dim">LIM −1 · NORM 0,0</span></div>
+            <div class="big">00:42<small>.7</small></div>
+            <div class="fn">Pad_JV1080_C3_2026-12-13_16-50-12.wav</div>
+            <div class="fi dim">44,1 kHz · 24-bit · estéreo · 11,3 MB</div>
+          </div></div>
+          <div class="recarea">
+            <div class="recbtn"><i></i></div>
+            <div class="rec-lbl"><b class="eng">Rec / Stop</b><span class="sub-lbl">salva ao parar em Músicas\Amostras</span><br><span class="kbd">ESPAÇO</span></div>
+          </div>
+        </div>
+
+        <div>
+          <div class="bezel"><div class="vfd meterwin">
+            <div class="mrow"><b>L</b><div class="ladder" id="mL"></div><div class="dbv">−8.4</div><div class="cliplbl">CLIP</div></div>
+            <div class="mrow"><b>R</b><div class="ladder" id="mR"></div><div class="dbv">−9.1</div><div class="cliplbl">CLIP</div></div>
+            <div class="scale dim"><span>−60</span><span>−48</span><span>−36</span><span>−24</span><span>−18</span><span>−12</span><span>−6</span><span>−3</span><span>0</span></div>
+            <div class="sigline"><span class="led g" style="width:9px;height:9px"></span><span class="ok">SINAL OK</span><span class="dim">chegando em L e R · pico −8,4 dBFS</span></div>
+          </div></div>
+          <div class="inputs" id="inputs"></div>
+          <div class="bezel" style="margin-top:18px"><div class="vfd" style="padding:9px 14px;font-size:12px;line-height:1.75">
+            <div style="display:flex;justify-content:space-between"><span class="dim">ÚLTIMAS GRAVAÇÕES</span><span class="dim">MÚSICAS\AMOSTRAS</span></div>
+            <div style="display:flex;justify-content:space-between"><span>▸ Bass_D50_A1_2026-12-13_16-44-03.wav</span><span class="dim">0:08.4 · 2,2 MB</span></div>
+            <div style="display:flex;justify-content:space-between"><span class="dim">&nbsp; Strings_JV_C4_2026-12-13_16-39-51.wav</span><span class="dim">0:12.1 · 3,2 MB</span></div>
+            <div style="display:flex;justify-content:space-between"><span class="dim">&nbsp; Brass_K3_G2_2026-12-13_16-31-10.wav</span><span style="color:#ffd23c;text-shadow:0 0 6px rgba(255,210,60,.7)">⚠ CLIPE · 0:05.9</span></div>
+          </div></div>
+        </div>
+
+        <div>
+          <div class="procgrid">
+            <div class="ctl">
+              <span class="lbl">Limitador</span>
+              <div class="onoff"><span class="sub-lbl">On</span><div class="tog up"><div class="plate2"></div><div class="nut"></div><div class="hole"></div><div class="lever"></div></div><span class="sub-lbl">Off</span></div>
+            </div>
+            <div class="ctl"><span class="lbl">Limiar</span><div class="knob" style="--a:105deg" data-k="lim"><div class="sk"></div><div class="cap"></div><div class="ptr"></div><div class="val">−1 dB</div></div></div>
+            <div class="ctl">
+              <span class="lbl">Normalizar</span>
+              <div class="onoff"><span class="sub-lbl">On</span><div class="tog up"><div class="plate2"></div><div class="nut"></div><div class="hole"></div><div class="lever"></div></div><span class="sub-lbl">Off</span></div>
+            </div>
+            <div class="ctl"><span class="lbl">Alvo</span><div class="knob" style="--a:135deg" data-k="norm"><div class="sk"></div><div class="cap"></div><div class="ptr"></div><div class="val">0,0 dBFS</div></div></div>
+          </div>
+          <div class="verify">
+            <div class="bezel"><div class="vfd wave"><svg id="wave" viewBox="0 0 340 54" preserveAspectRatio="none"></svg></div></div>
+            <div class="vrow">
+              <div class="sbtn g"><svg width="14" height="14" viewBox="0 0 24 24" fill="currentColor"><path d="M7 4v16l13-8z"/></svg></div>
+              <div class="sbtn"><svg width="13" height="13" viewBox="0 0 24 24" fill="currentColor"><rect x="5" y="5" width="14" height="14" rx="2"/></svg></div>
+              <span class="lbl">Conferência</span><span class="kbd" style="margin:0">L</span>
+              <span class="sub-lbl" style="margin-left:auto">0:18.2 / 0:42.7</span>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ===== ROUTER + PLAYER + SYSEX ===== -->
+    <div class="low">
+      <section class="mod" style="padding:30px 16px 16px">
+        <span class="title eng">MIDI Router · Patchbay</span>
+        <div class="patch" id="patch">
+          <div class="hdr"><div>MIDI IN <span>· FONTES</span></div><div><span>DESTINOS · PERFIL DE ENVIO ·</span> MIDI OUT</div></div>
+          <svg id="cables"></svg>
+          <div class="jcol in" id="ins">
+            <div class="jack" data-j="kbd"><div class="din"><div class="boot" style="--k:#5cf0ff"></div></div><div>SMK-37 Pro<small>Controlador · USB</small></div></div>
+            <div class="vsep">INTERNOS</div>
+            <div class="jack" data-j="pl"><div class="din"><div class="boot" style="--k:#ff8fcf"></div></div><div>Player MIDI<small>Interno</small></div></div>
+            <div class="jack" data-j="sx"><div class="din"><div class="boot" style="--k:#b18cff"></div></div><div>Envio SysEx<small>Interno</small></div></div>
+          </div>
+          <div class="jcol out" id="outs">
+            <div class="jack" data-j="jv"><div class="din"><div class="boot" style="--k:#ff8fcf"></div></div><div style="text-align:right">Roland JV-1080<small><span class="prof vfd amber">JV · 30 ms</span></small></div></div>
+            <div class="jack" data-j="d50"><div class="din"><div class="boot" style="--k:#5cf0ff"></div></div><div style="text-align:right">Roland D-50<small><span class="prof vfd amber">D-50 · 40 ms</span></small></div></div>
+            <div class="jack" data-j="mq"><div class="din"><div class="boot" style="--k:#5cf0ff"></div></div><div style="text-align:right">Waldorf microQ<small><span class="prof vfd amber">microQ · 60 ms</span></small></div></div>
+            <div class="jack" data-j="ion"><div class="din"></div><div style="text-align:right">Alesis Ion<small><span class="prof vfd amber">Ion · 100 ms</span></small></div></div>
+            <div class="jack" data-j="k3"><div class="din"><div class="boot" style="--k:#b18cff"></div></div><div style="text-align:right">Kawai K3<small><span class="prof vfd amber">K3 · 120 ms · 50%</span></small></div></div>
+          </div>
+        </div>
+      </section>
+
+      <div class="rightcol">
+        <section class="mod">
+          <span class="title eng">Player MIDI</span>
+          <div class="bezel"><div class="vfd pvfd">
+            <div class="l1"><span>▶ Sonata_JV1080.mid</span><span>1:24 <span class="dim">/ 3:10</span></span></div>
+            <div class="l2 dim"><span>FORMATO 1 · 8 TRILHAS · 2.418 NOTAS</span><span style="color:var(--cy)">♩ 120.0</span></div>
+            <div class="seek"><i></i></div>
+          </div></div>
+          <div class="trans">
+            <div class="tbtn"><svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor"><rect x="4" y="5" width="3" height="14" rx="1"/><path d="M20 5v14L8 12z"/></svg></div>
+            <div class="tbtn play"><svg width="18" height="18" viewBox="0 0 24 24" fill="currentColor"><rect x="5" y="4" width="5" height="16" rx="1"/><rect x="14" y="4" width="5" height="16" rx="1"/></svg></div>
+            <div class="tbtn"><svg width="15" height="15" viewBox="0 0 24 24" fill="currentColor"><rect x="5" y="5" width="14" height="14" rx="2"/></svg></div>
+            <div class="tbtn on"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M17 2l3 3-3 3"/><path d="M4 11V9a4 4 0 0 1 4-4h12"/><path d="M7 22l-3-3 3-3"/><path d="M20 13v2a4 4 0 0 1-4 4H4"/></svg></div>
+            <div class="fader"><div class="lb"><span>50%</span><span>ANDAMENTO · 100%</span><span>200%</span></div><div class="slot"></div><div class="tk"></div><div class="capf"></div></div>
+          </div>
+          <div class="opts2">
+            <div class="ctl"><span class="lbl">SysEx do arquivo</span><div class="tog up" style="transform:scale(.85)"><div class="plate2"></div><div class="nut"></div><div class="hole"></div><div class="lever"></div></div></div>
+            <div class="ctl"><span class="lbl">Gravar junto</span><div class="tog up" style="transform:scale(.85)"><div class="plate2"></div><div class="nut"></div><div class="hole"></div><div class="lever"></div></div></div>
+            <div class="ctl"><span class="lbl">Cauda</span><div class="knob" style="--a:-20deg;transform:scale(.85);margin:-8px -6px" data-k="tail"><div class="sk"></div><div class="cap"></div><div class="ptr"></div><div class="val">2 s</div></div></div>
+            <div class="ctl" style="margin-left:auto;align-items:flex-end"><span class="kbd">P · TOCA / PAUSA</span></div>
+          </div>
+        </section>
+
+        <section class="mod">
+          <span class="title eng">Envio SysEx</span>
+          <div class="bezel"><div class="vfd pvfd" style="color:#d6c4ff;text-shadow:0 0 5px rgba(190,160,255,.85),0 0 14px rgba(160,120,255,.4)">
+            <div class="l1"><span>K3_Banco_A.syx</span><span>Kawai</span></div>
+            <div class="l2" style="opacity:.6"><span>32 MENSAGENS · 4.128 BYTES</span><span>K3 · ≈ 8,6 s</span></div>
+            <div class="prog" id="prog"></div>
+          </div></div>
+          <div style="display:flex;justify-content:space-between;align-items:center;margin-top:18px">
+            <span class="sub-lbl">Enviando 21 de 32…</span>
+            <div style="display:flex;gap:14px"><div class="bigbtn cancel">CANCELAR</div><div class="bigbtn send">ENVIAR</div></div>
+          </div>
+        </section>
+      </div>
+    </div>
+
+    <div class="bezel" style="margin-top:26px"><div class="vfd monitor"><span><span class="dim">SMK-37 Pro ›</span> Note On C4 vel 96 · ch 1 <span class="dim">→ 2 saídas</span></span><span style="color:var(--am);text-shadow:0 0 6px rgba(255,190,90,.8)">♩ 120.0</span></div></div>
+    <div class="foot"><span class="eng" style="font-size:10px">Synth Patch Vault</span><span class="eng" style="font-size:10px">Made in Brasília</span></div>
+  </div>
+  <div class="ear"><div class="slot" style="top:40px"></div><div class="slot" style="bottom:40px"></div></div>
+</div>
+
+<script>
+// medidores LED
+function ladder(el, lvl, peak){
+  const N = 44; let h='';
+  for(let i=0;i<N;i++){ const db = -60 + i*60/N;
+    const cls = db >= -3 ? 'rr' : db >= -12 ? 'y' : '';
+    const on = db <= lvl; const pk = Math.abs(db-peak) < 60/N/2+0.01;
+    h += `<i class="${cls}${on?' on':''}${pk&&!on?' pk':''}"></i>`; }
+  el.innerHTML = h;
+}
+ladder(document.getElementById('mL'), -10.5, -8.4);
+ladder(document.getElementById('mR'), -12.8, -9.1);
+// seletor de entradas
+const ins=[['Analógica',0,0],['1 – 2',0,0],['3 – 4',1,1],['5 – 6',0,0],['7 – 8',0,1],['Loopback',0,0]];
+document.getElementById('inputs').innerHTML = ins.map(([n,sel,live],i)=>{
+  const lv = sel?5:live?3:0; let m=''; for(let k=0;k<6;k++) m+=`<i class="${k>=4?'y ':''}${k<lv?'on':''}"></i>`;
+  return `<div class="inb"><div class="minil">${m}</div><div class="pbtn ${sel?'sel':''} ${live&&!sel?'live':''}"><span>${n.toUpperCase()}</span></div><span class="sub-lbl">${i==0?'Ent. 1–2':i==5?'Áudio PC':'ADAT'}</span></div>`;}).join('');
+// escalas dos knobs
+document.querySelectorAll('.knob').forEach(k=>{
+  let s='<svg viewBox="0 0 104 96">';
+  for(let i=0;i<=10;i++){ const a=(-135+i*27)*Math.PI/180, r1=36, r2=i%5==0?43:40;
+    const cx=52, cy=48; s+=`<line x1="${cx+r1*Math.sin(a)}" y1="${cy-r1*Math.cos(a)}" x2="${cx+r2*Math.sin(a)}" y2="${cy-r2*Math.cos(a)}" stroke="#202327" stroke-width="${i%5==0?2:1.3}" stroke-linecap="round"/>`; }
+  s+='</svg>'; k.insertAdjacentHTML('afterbegin', s);
+});
+// forma de onda de conferência
+(function(){ let d='', W=340, H=54, n=170;
+  for(let i=0;i<n;i++){ const x=i*W/n, env=Math.min(1,i/8)*Math.exp(-i/140)*(0.75+0.25*Math.sin(i/5)), a=(H/2-3)*env*(0.6+0.4*Math.random());
+    d+=`<rect x="${x.toFixed(1)}" y="${(H/2-a).toFixed(1)}" width="1.3" height="${(2*a).toFixed(1)}" fill="${i<n*0.43?'#7ff3ff':'rgba(127,243,255,.32)'}"/>`; }
+  d+=`<rect x="${(W*0.43).toFixed(1)}" y="0" width="1.5" height="${H}" fill="#fff"/>`;
+  document.getElementById('wave').innerHTML=d; })();
+// progresso SysEx
+document.getElementById('prog').innerHTML = Array.from({length:32},(_,i)=>`<i class="${i<21?'on':''}"></i>`).join('');
+// cabos do patchbay
+(function(){
+  const P=document.getElementById('patch'), svg=document.getElementById('cables'), pb=P.getBoundingClientRect();
+  const c=j=>{ const r=P.querySelector(`[data-j="${j}"] .din`).getBoundingClientRect(); return {x:r.left+r.width/2-pb.left, y:r.top+r.height/2-pb.top}; };
+  const links=[['kbd','d50','#5cf0ff','CH 1'],['kbd','mq','#5cf0ff','CH 2 · +12'],['pl','jv','#ff8fcf',''],['sx','k3','#b18cff','']];
+  let s='<defs><filter id="sh" x="-20%" y="-20%" width="140%" height="160%"><feGaussianBlur stdDeviation="5"/></filter></defs>', chips='';
+  for(const [a,b,col,tag] of links){
+    const A=c(a), B=c(b), sag=70+Math.abs(B.y-A.y)*0.25, mx=(A.x+B.x)/2;
+    const d=`M${A.x},${A.y} C${A.x+180},${A.y+sag} ${B.x-180},${B.y+sag} ${B.x},${B.y}`;
+    s+=`<path d="${d}" stroke="rgba(0,0,0,.65)" stroke-width="12" fill="none" filter="url(#sh)" transform="translate(0,12)"/>`;
+    s+=`<path d="${d}" stroke="#0a0b0d" stroke-width="12" fill="none" stroke-linecap="round"/>`;
+    s+=`<path d="${d}" stroke="${col}" stroke-width="9" fill="none" stroke-linecap="round"/>`;
+    s+=`<path d="${d}" stroke="rgba(255,255,255,.45)" stroke-width="2.5" fill="none" stroke-linecap="round" transform="translate(0,-2.5)"/>`;
+    if(tag){ const t=0.5, y=(1-t)**3*A.y+3*(1-t)**2*t*(A.y+sag)+3*(1-t)*t*t*(B.y+sag)+t**3*B.y;
+      chips+=`<div class="chip" style="left:${mx-34}px;top:${y-12}px;color:${col}">${tag}</div>`; }
+  }
+  svg.innerHTML=s; P.insertAdjacentHTML('beforeend',chips);
+})();
+</script>
+</body>
+</html>
