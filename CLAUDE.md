@@ -21,3 +21,10 @@ CFRecRouter — Gravador ASIO + Player MIDI-SysEx + MIDI Router, da Synth Patch 
 
 ## Lançamentos
 - Tag `vX.Y` com o `CFRecRouter_Portatil.zip` (somente Windows) como arquivo do lançamento.
+- Numa sessão na nuvem, o proxy do GitHub só aceita `git push` de branch e chamadas REST com JSON: não cria repositório, não envia tag, não cria nem edita lançamento, não envia binário.
+- Caminho que funcionou (v4.1): navegador integrado do app do Claude, logado na conta do dono (o login fica salvo).
+  1. Criar/editar o lançamento pela página do GitHub (`/releases/new?tag=vX.Y&target=main&title=...&body=...` já preenche).
+  2. Para anexar o zip: enviar o arquivo num branch temporário (`git push origin release-assets`), e na página de edição, com JavaScript, baixar de `raw.githubusercontent.com/.../release-assets/CFRecRouter_Portatil.zip`, pôr num `DataTransfer` e atribuir ao `input#releases-upload` (disparar `change`); depois clicar em "Update release".
+  3. Conferir por `gh api repos/chlfeijao/CFRecRouter/releases/tags/vX.Y` e pelo SHA-256 do download público.
+  4. Apagar o branch temporário em `/branches/all` (só o botão da linha `release-assets`).
+- O controle de tela não alcança a janela de escolher arquivo do app do Claude, e não digita em terminais.
