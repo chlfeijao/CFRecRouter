@@ -1,5 +1,10 @@
 # Histórico de revisões
 
+## Rev. 4.1 — 13/12/2026
+- Trocar de driver ASIO e voltar para o da iD14 não dá mais "Failed to load ASIO driver": o PortAudio é reiniciado a cada troca (ele só carrega um driver ASIO por vez) e o dispositivo é lembrado pelo nome. "Reconectar" também reinicia o PortAudio.
+- "Abrir pasta" abre o Explorador já com a última gravação selecionada e traz essa janela para a frente.
+- Ícone do painel em alta resolução e 100% maior (116 px), com nome e linhas de texto realinhados ao lado; display do dispositivo sem cortes.
+
 ## Rev. 4.0 — 13/12/2026
 - Visual de equipamento: rack de aço escovado grafite, logomarca Synth Patch Vault no chassi, displays VFD, medidores de LED, botões iluminados, knobs e chaves de alavanca, patchbay com tomadas DIN e cabos com volume.
 - Nome **CFRecRouter** e ícone próprio; executável portátil (`CFRecRouter.exe` + `app` + `runtime`).

@@ -1,7 +1,9 @@
 <!doctype html>
 <html lang="pt-BR">
 <!--
-  CFRecRouter — Rev. 4.0 (13/12/2026) · Synth Patch Vault
+  CFRecRouter — Rev. 4.1 (13/12/2026) · Synth Patch Vault
+  Rev. 4.1  ícone do painel em alta resolução e 100% maior, com os textos realinhados; trocar de
+            driver ASIO e voltar não dá mais erro; "Abrir pasta" traz a janela para a frente
   Rev. 4.0  visual de equipamento: rack de aço escovado grafite, logomarca no chassi, displays VFD,
             medidores de LED, botões iluminados, knobs e chaves de alavanca, patchbay com tomadas DIN e
             cabos com volume; nome CFRecRouter e ícone próprio; executável portátil (CFRecRouter.exe);
@@ -129,13 +131,15 @@ button{font:inherit;color:inherit}
   -webkit-mask-image:radial-gradient(ellipse 62% 60% at 50% 50%,#000 62%,transparent 100%);mask-image:radial-gradient(ellipse 62% 60% at 50% 50%,#000 62%,transparent 100%)}
 .plate .screw{width:11px;height:11px} .plate .screw::before,.plate .screw::after{width:6px;margin-left:-3px}
 .model{min-width:0}
-.model .nm{display:flex;align-items:center;gap:16px}
-.model .ico{width:58px;height:58px;border-radius:12px;flex:none;box-shadow:0 0 0 2px #0b0c0e,0 0 0 3px rgba(255,255,255,.3),0 5px 8px rgba(0,0,0,.45)}
-.model h1{margin:0;font-size:44px;letter-spacing:.12em;font-weight:800;text-transform:none;line-height:1}
-.model .m2{margin-top:8px;font-size:12.5px;letter-spacing:.26em}
-.model .m3{margin-top:14px;display:flex;gap:18px;align-items:center}
+.model{display:flex;align-items:center;gap:22px}
+.model .ico{width:116px;height:116px;border-radius:16px;flex:none;object-fit:cover;
+  box-shadow:0 0 0 2px #0b0c0e,0 0 0 3px rgba(255,255,255,.32),0 8px 14px rgba(0,0,0,.5)}
+.model .txt{flex:1;min-width:0}
+.model h1{margin:0;font-size:50px;letter-spacing:.1em;font-weight:800;text-transform:none;line-height:1}
+.model .m2{margin-top:10px;font-size:13px;letter-spacing:.24em}
+.model .m3{margin-top:16px;display:flex;gap:18px;align-items:center}
 .pled{display:flex;align-items:center;gap:8px;white-space:nowrap}
-.hvfd{padding:7px 12px;font-size:12.5px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.hvfd{padding:7px 12px;font-size:12px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .hright{display:flex;gap:16px;align-items:flex-start}
 .panic-wrap{display:flex;flex-direction:column;align-items:center;gap:8px}
 .guard{width:112px;height:84px;border-radius:12px;display:grid;place-items:center;background:linear-gradient(180deg,#2b2e33,#16181b);box-shadow:0 0 0 2px #0b0c0e,0 6px 12px rgba(0,0,0,.55),inset 0 1px 0 rgba(255,255,255,.15)}
@@ -401,13 +405,16 @@ input.seek:disabled{opacity:.35;cursor:not-allowed}
         <i class="screw" style="left:8px;bottom:8px"></i><i class="screw" style="right:8px;bottom:8px"></i>
       </div>
       <div class="model">
-        <div class="nm"><img class="ico" src="data:image/png;base64,{{ICON}}" alt=""><h1 class="eng">CFRecRouter</h1></div>
-        <div class="m2 eng">Gravador ASIO · Player MIDI-SysEx · MIDI Router &nbsp;·&nbsp; Rev. 4.0</div>
+        <img class="ico" src="data:image/jpeg;base64,{{ICON}}" alt="">
+        <div class="txt">
+        <h1 class="eng">CFRecRouter</h1>
+        <div class="m2 eng">Gravador ASIO · Player MIDI-SysEx · MIDI Router &nbsp;·&nbsp; Rev. 4.1</div>
         <div class="m3">
           <div class="pled"><span class="led" id="dot"></span><span class="lbl">Áudio</span></div>
           <div class="pled"><span class="led c"></span><span class="lbl" id="summary">MIDI…</span></div>
           <div class="pled"><span class="led" id="sx"></span><span class="lbl">SysEx</span></div>
-          <div class="bezel" style="flex:1;min-width:0;max-width:520px"><div class="vfd hvfd" id="pill">conectando…</div></div>
+          <div class="bezel" style="flex:1;min-width:0"><div class="vfd hvfd" id="pill">conectando…</div></div>
+        </div>
         </div>
       </div>
       <div class="hright">
@@ -542,7 +549,7 @@ input.seek:disabled{opacity:.35;cursor:not-allowed}
     </div>
 
     <div class="bezel" style="margin-top:24px"><div class="vfd monitor"><span class="led" id="monLed"></span><span class="txt" id="monTxt"><span class="src">aguardando MIDI…</span></span><span class="bpm" id="bpm"></span></div></div>
-    <div class="foot"><span class="eng" style="font-size:10px">Synth Patch Vault</span><span class="eng" style="font-size:10px">CFRecRouter · Rev. 4.0</span></div>
+    <div class="foot"><span class="eng" style="font-size:10px">Synth Patch Vault</span><span class="eng" style="font-size:10px">CFRecRouter · Rev. 4.1</span></div>
   </div>
   <div class="ear"><div class="slot" style="top:36px"></div><div class="slot" style="bottom:36px"></div></div>
 </div>

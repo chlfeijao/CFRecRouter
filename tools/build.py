@@ -61,7 +61,7 @@ g = rep(g, "    $('#dot').className='dot err';", "    $('#dot').className='led r
 g = rep(g, """    $('#pill').textContent= location.protocol === 'file:' ? 'gravador indisponível: abra pelo "Iniciar Gravador.bat"' : 'motor desligado — rode "Iniciar Gravador.bat"';""",
            """    $('#pill').textContent= 'motor de áudio desligado — abra o CFRecRouter.exe';""")
 g = rep(g, "    ? `${S.deviceName} · ASIO · ${(S.samplerate/1000).toFixed(1)} kHz · ${S.bits}-bit${S.demo?' · DEMO':''}`",
-           "    ? `${S.deviceName.toUpperCase()} · ASIO · ${(S.samplerate/1000).toFixed(1)} kHz · ${S.bits}-BIT${S.demo?' · DEMO':''}`")
+           "    ? `${S.deviceName.toUpperCase()} · ${(S.samplerate/1000).toFixed(1)} kHz · ${S.bits}-BIT`")
 # nome do arquivo no display principal
 g = rep(g, """  $('#sub').innerHTML = rec
     ? `● ${esc(S.recName)} · ${fmtSize(S.frames*6)}` + (S.xruns ? ` · <span class="w">⚠ ${S.xruns} falha(s) de buffer — aumente o buffer ASIO no iD Mixer</span>` : '')
@@ -145,7 +145,7 @@ document.querySelectorAll('.knob[data-for]').forEach(knobify);
 
 # ====================================================================== montagem
 t = rd('template.html')
-t = t.replace('{{FAVICON}}', b64('fav.png')).replace('{{LOGO}}', b64('logo.jpg')).replace('{{ICON}}', b64('icon256.png'))
+t = t.replace('{{FAVICON}}', b64('fav.png')).replace('{{LOGO}}', b64('logo.jpg')).replace('{{ICON}}', b64('icon_painel.jpg'))
 t = t.replace('{{POPUPS}}', rd('popups.html')).replace('{{ROUTER_JS}}', r).replace('{{GRAV_JS}}', g)
 out = os.path.join(B, '..', 'src', 'cfrecrouter.html')
 open(out, 'w', encoding='utf-8').write(t)

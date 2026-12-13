@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 # -*- coding: utf-8 -*-
 """
-CFRecRouter — Rev. 4.0 — Synth Patch Vault
+CFRecRouter — Rev. 4.1 — Synth Patch Vault
 Gravador ASIO · Player MIDI-SysEx · MIDI Router — motor local + interface HTML.
 
 Grava em ASIO (ex.: Audient iD14), estéreo, 44,1 kHz, WAV 24-bit, direto em
@@ -148,6 +148,9 @@ def friendly(e: Exception) -> str:
     if "sample rate" in low:
         return ("O driver ASIO recusou 44,1 kHz. Feche DAWs/players que estejam usando a iD14 "
                 "em outra taxa e tente de novo.")
+    if "failed to load asio driver" in low:
+        return ("O driver ASIO não carregou. Feche outros programas que usem esse driver "
+                "e clique em 'Reconectar'.")
     if "unavailable" in low or "host error" in low or "busy" in low:
         return ("Driver ASIO ocupado ou indisponível. Feche a DAW/outro app que esteja usando a "
                 "iD14 em ASIO e clique em 'Reconectar'.")
@@ -265,6 +268,7 @@ class Engine:
         self.nin = 2
         self.peak_all = np.zeros(2, np.float32)
         self.raw_error = None
+        self.device_name = None
         self.proc = {}
         self.processing = False
         self.clip = [False, False]
@@ -334,12 +338,40 @@ class Engine:
                 devs.append({"id": i, "name": d["name"], "inputs": d["max_input_channels"]})
         self.devices = devs
         ids = [d["id"] for d in devs]
+        if self.device_name:
+            same = next((d for d in devs if d["name"] == self.device_name), None)
+            if same:
+                self.device_id = same["id"]
         if self.device_id not in ids:
             pref = [d for d in devs if "audient" in d["name"].lower()]
             self.device_id = (pref or devs or [{"id": None}])[0]["id"]
 
     def _dev(self):
         return next((d for d in self.devices if d["id"] == self.device_id), None)
+
+    def reinit_audio(self):
+        """O PortAudio só consegue carregar um driver ASIO por processo de cada vez: depois de
+        usar outro driver, voltar ao da iD14 dá 'Failed to load ASIO driver'. Reiniciar a
+        biblioteca descarrega o driver anterior. Os números dos dispositivos podem mudar,
+        por isso o dispositivo é lembrado pelo nome."""
+        if self.demo or sd is None:
+            return
+        self.close_stream()
+        try:
+            sd._terminate()
+            sd._initialize()
+        except Exception as e:
+            print("Reinício do PortAudio falhou:", e)
+        self.refresh_devices()
+
+    def switch_device(self, dev_id):
+        d = next((x for x in self.devices if x["id"] == dev_id), None)
+        if d is None:
+            raise RuntimeError("Dispositivo não encontrado. Clique em 'Reconectar'.")
+        self.device_name = d["name"]
+        self.pair = 0
+        self.reinit_audio()
+        self.open_stream()
 
     # -- stream (fica sempre aberto: medidores ao vivo e REC instantâneo)
     def close_stream(self):
@@ -377,12 +409,20 @@ class Engine:
                             device=self.device_id, samplerate=SR, channels=self.nin,
                             dtype="float32", callback=self._callback)
                     self.stream.start()
+                    d = self._dev()
+                    if d:
+                        self.device_name = d["name"]
                     return
                 except Exception as e:
                     last = e
                     self.close_stream()
                     print(f"ERRO (tentativa {attempt + 1}/4):", e)
                     time.sleep(0.6)
+                    if attempt == 1 and not self.demo:
+                        self.reinit_audio()          # descarrega um driver ASIO que ficou preso
+                        d = self._dev()
+                        if d is None:
+                            break
             self.error = friendly(last)
             self.raw_error = str(last)
 
@@ -655,9 +695,8 @@ class Handler(BaseHTTPRequestHandler):
                     ENGINE.pair = max(0, min(int(body["pair"]), ENGINE.nin // 2 - 1))
                     ENGINE.clip = [False, False]
                 if "device" in body and int(body["device"]) != ENGINE.device_id:
-                    ENGINE.device_id = int(body["device"])
-                    ENGINE.pair = 0
-                    ENGINE.open_stream()
+                    with ENGINE.lock:
+                        ENGINE.switch_device(int(body["device"]))
                 elif ENGINE.stream is None:
                     ENGINE.open_stream()
                 self._json({"ok": True})
@@ -665,21 +704,83 @@ class Handler(BaseHTTPRequestHandler):
                 with ENGINE.lock:
                     if ENGINE.recording:
                         raise RuntimeError("Pare a gravação primeiro.")
-                    ENGINE.close_stream()
-                    ENGINE.refresh_devices()
+                    ENGINE.reinit_audio()
                     ENGINE.open_stream()
                 self._json({"ok": True})
             elif self.path == "/api/clip-reset":
                 ENGINE.clip = [False, False]
                 self._json({"ok": True})
             elif self.path == "/api/open-folder":
-                if os.name == "nt":
-                    os.startfile(str(ENGINE.folder))
+                last = ENGINE.folder / ENGINE.files[0]["name"] if ENGINE.files else None
+                threading.Thread(target=open_folder, args=(ENGINE.folder, last), daemon=True).start()
                 self._json({"ok": True})
             else:
                 self._json({"error": "not found"}, 404)
         except Exception as e:
             self._json({"ok": False, "error": str(e)}, 400)
+
+
+def open_folder(folder, select=None):
+    """Abre a pasta no Explorador (com a última gravação selecionada) e traz essa janela para a
+    frente. O Windows não deixa um programa em segundo plano roubar o foco, então o motor se liga
+    por um instante à janela que está na frente (AttachThreadInput) para poder passar o foco."""
+    if os.name != "nt":
+        return
+    import subprocess
+    import ctypes
+    from ctypes import wintypes
+    try:
+        if select and Path(select).exists():
+            subprocess.Popen(f'explorer /select,"{select}"')
+        else:
+            subprocess.Popen(["explorer", str(folder)])
+    except Exception as e:
+        print("Não abriu a pasta:", e)
+        return
+    user32, kernel32 = ctypes.windll.user32, ctypes.windll.kernel32
+    name = Path(folder).name.lower()
+    found = [None]
+    PROC = ctypes.WINFUNCTYPE(wintypes.BOOL, wintypes.HWND, wintypes.LPARAM)
+
+    def cb(hwnd, _):
+        cls = ctypes.create_unicode_buffer(64)
+        user32.GetClassNameW(hwnd, cls, 64)
+        if cls.value == "CabinetWClass" and user32.IsWindowVisible(hwnd):
+            t = ctypes.create_unicode_buffer(512)
+            user32.GetWindowTextW(hwnd, t, 512)
+            if name in t.value.lower():
+                found[0] = hwnd
+                return False          # a lista vem da frente para trás: a mais recente primeiro
+        return True
+
+    proc = PROC(cb)
+    end = time.time() + 6
+    while time.time() < end:
+        found[0] = None
+        user32.EnumWindows(proc, 0)
+        if found[0]:
+            break
+        time.sleep(0.15)
+    hwnd = found[0]
+    if not hwnd:
+        return
+    time.sleep(0.15)                  # deixa o Explorador terminar de desenhar a janela
+    if user32.IsIconic(hwnd):
+        user32.ShowWindow(hwnd, 9)    # SW_RESTORE
+    fg = user32.GetForegroundWindow()
+    fg_tid = user32.GetWindowThreadProcessId(fg, None)
+    me = kernel32.GetCurrentThreadId()
+    attached = bool(fg_tid and fg_tid != me and user32.AttachThreadInput(me, fg_tid, True))
+    try:
+        user32.BringWindowToTop(hwnd)
+        user32.SetForegroundWindow(hwnd)
+    finally:
+        if attached:
+            user32.AttachThreadInput(me, fg_tid, False)
+    if user32.GetForegroundWindow() != hwnd:      # plano B: um toque de Alt libera a troca de foco
+        user32.keybd_event(0x12, 0, 0, 0)
+        user32.keybd_event(0x12, 0, 2, 0)
+        user32.SetForegroundWindow(hwnd)
 
 
 def open_ui(url):
@@ -756,7 +857,7 @@ def main():
     if not a.manter_aberto:
         threading.Thread(target=watchdog, daemon=True).start()
     print("=" * 60)
-    print(" CFRecRouter  ·  Rev. 4.0  ·  Synth Patch Vault")
+    print(" CFRecRouter  ·  Rev. 4.1  ·  Synth Patch Vault")
     print(f" Dispositivo : {ENGINE._dev()['name'] if ENGINE._dev() else '—'}")
     print(f" Formato     : WAV {SR} Hz / 24-bit / estéreo")
     print(f" Pasta       : {ENGINE.folder}")
