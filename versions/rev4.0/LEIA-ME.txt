@@ -1,0 +1,23 @@
+CFRecRouter  ·  Rev. 4.0  ·  Synth Patch Vault
+Gravador ASIO · Player MIDI-SysEx · MIDI Router
+
+COMO GERAR O EXECUTÁVEL (uma vez só)
+  1. Dê dois cliques em "Gerar CFRecRouter.exe.bat".
+  2. Espere terminar (1 a 3 minutos). Aparece "PRONTO".
+  3. O CFRecRouter.exe fica nesta pasta, já com o ícone.
+  O .exe é portátil: copie só ele para onde quiser (Área de Trabalho,
+  pen drive, outro PC com Windows). Não precisa instalar nada.
+
+COMO USAR
+  · Abra o CFRecRouter.exe. Ele abre numa janela própria (Chrome ou Edge,
+    necessários para o MIDI).
+  · Fechar essa janela encerra o programa (uma gravação em andamento é salva).
+  · Gravações: Músicas\Amostras (WAV 44,1 kHz / 24-bit / estéreo).
+  · Atalhos: Espaço = gravar/parar · P = tocar/pausar o Player · L = ouvir a gravação.
+  · Knobs: arraste para cima/baixo, use a roda do mouse ou clique nos lados.
+
+SE ALGO DER ERRADO
+  · Registro de erros: %LOCALAPPDATA%\CFRecRouter\cfrecrouter.log
+  · Sem gerar o .exe, dá para usar "Iniciar sem exe (Python).bat".
+  · Na primeira abertura o Windows pode avisar "editor desconhecido":
+    clique em "Mais informações" > "Executar assim mesmo".

@@ -1,0 +1,1652 @@
+<!doctype html>
+<html lang="pt-BR">
+<!--
+  Gravador ASIO + MIDI Router — Rev. 3.0 (13/12/2026)
+  Rev. 3.0  Gravador ASIO (Rev. G1.3) e MIDI Router (Rev. 2.0) numa tela só, servidos pelo motor local
+            (http://127.0.0.1:8765); REC sincronizado com o Player MIDI (grava ao tocar, para no fim + cauda,
+            arquivo com o nome do .mid); atalhos: Espaço = gravar/parar, P = tocar/pausar o Player;
+            fechar a página encerra o motor e a janela preta (salva antes a gravação em andamento)
+  Gravador  G1.0 gravação ASIO 44,1 kHz/24-bit em Músicas\Amostras · G1.1 indicador de sinal
+            G1.2 driver aberto uma vez + mapa de entradas · G1.3 nomes ADAT/Loopback, limitador,
+            normalização e detector de clipes
+  --- histórico do MIDI Router ---
+  Rev. 1.0  roteamento por botões
+  Rev. 1.1  painel MIDI IN / MIDI OUT com cabos (estilo MIDI-OX)
+  Rev. 2.0  Player de arquivos .mid, envio de SysEx (.syx/.mid), perfis de velocidade por destino
+            (Roland D-50, Roland JV, Waldorf microQ, Kawai K3, Yamaha AN1x, Alesis Ion),
+            fila por saída que preserva a ordem, temporizador em Worker, notas soltas ao parar/pular
+-->
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Gravador + MIDI Router</title>
+<style>
+:root{
+  --bg:#0d0f12; --panel:#15191e; --panel2:#1b2027; --line:#29303a; --line2:#353d4a;
+  --text:#eef1f4; --dim:#a3acb8; --faint:#6c7584;
+  --acc:#5ef0b8; --amber:#ffb547; --red:#ff6262; --pink:#ff8fcf; --violet:#b69cff;
+  --mono:ui-monospace,"Cascadia Mono",Consolas,"SF Mono",Menlo,monospace;
+}
+*{box-sizing:border-box}
+html,body{margin:0;min-height:100%}
+body{
+  background:radial-gradient(110% 70% at 50% -15%,#1b2129 0%,var(--bg) 60%) fixed;
+  color:var(--text);font:15px/1.4 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;
+  -webkit-font-smoothing:antialiased;user-select:none;
+}
+button{font:inherit;color:inherit}
+.app{max-width:1020px;margin:0 auto;padding:18px 20px 16px;display:flex;flex-direction:column;gap:14px}
+
+/* cabeçalho */
+header{display:flex;align-items:center;gap:12px}
+.logo{width:40px;height:40px;border-radius:11px;display:grid;place-items:center;flex:none;
+  background:linear-gradient(150deg,#28303a,#111418);border:1px solid var(--line2);
+  box-shadow:inset 0 1px 0 #ffffff14,0 8px 18px -10px #000}
+h1{margin:0;font-size:16px;font-weight:800;letter-spacing:.2em;display:flex;align-items:center;gap:9px}
+.rev{font:700 11px var(--mono);letter-spacing:.04em;color:var(--faint);border:1px solid var(--line2);border-radius:6px;padding:1px 6px}
+.sub{font-size:13px;color:var(--dim);margin-top:2px;display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+.pill{font-size:11px;font-weight:700;letter-spacing:.08em;padding:2px 8px;border-radius:20px;border:1px solid var(--line2);color:var(--faint)}
+.pill.ok{color:var(--acc);border-color:#2a5e4c}
+.spacer{flex:1}
+.ibtn{width:40px;height:40px;border-radius:11px;border:1px solid var(--line);background:var(--panel2);
+  display:grid;place-items:center;cursor:pointer;color:var(--dim);transition:.15s}
+.ibtn:hover{color:var(--text);border-color:var(--line2)}
+.panic{height:40px;padding:0 16px;border-radius:11px;cursor:pointer;font-size:13px;font-weight:800;letter-spacing:.14em;
+  color:var(--red);background:linear-gradient(180deg,#2b1719,#1d1214);border:1px solid #4d2427;transition:.15s}
+.panic:hover{border-color:#80323a;box-shadow:0 0 16px -4px #ff626288}
+.panic.fired{background:var(--red);color:#1a0d0e}
+
+/* painel de roteamento */
+.board{position:relative;display:grid;grid-template-columns:minmax(200px,1fr) minmax(110px,.8fr) minmax(220px,1.1fr);
+  background:linear-gradient(180deg,var(--panel),#111418);border:1px solid var(--line);border-radius:18px;
+  padding:16px;min-height:300px;box-shadow:0 20px 40px -28px #000,inset 0 1px 0 #ffffff08}
+@media (max-width:700px){
+  .board{grid-template-columns:minmax(0,1fr) 40px minmax(0,1fr);padding:12px}
+  .col-h small{display:none}
+  .port{padding-left:10px}
+  .col.out .port{padding-left:22px;gap:6px}
+  .prof{max-width:56px;padding:0 6px}
+  .port .name{font-size:14.5px}
+}
+.mid{background-image:radial-gradient(#ffffff10 1px,transparent 1.4px);background-size:16px 16px;border-radius:10px;margin:40px 0 0}
+.col{position:relative;z-index:2;display:flex;flex-direction:column;gap:10px;min-width:0}
+.col-h{display:flex;align-items:baseline;gap:8px;height:30px;padding:0 4px}
+.col-h b{font-size:13px;font-weight:800;letter-spacing:.18em}
+.col-h small{font-size:13px;color:var(--faint)}
+.col.out .col-h{justify-content:flex-end}
+.ports{display:flex;flex-direction:column;gap:10px}
+.vsep{font-size:11px;font-weight:800;letter-spacing:.16em;color:var(--faint);padding:6px 4px 0}
+
+.port{position:relative;display:flex;align-items:center;gap:10px;min-height:56px;padding:8px 14px;border-radius:13px;
+  background:linear-gradient(180deg,#20262e,#191d23);border:1px solid var(--line2);cursor:grab;touch-action:none;
+  transition:border-color .15s,box-shadow .15s,background .15s}
+.port:hover{border-color:#46505f}
+.col.in .port{padding-right:30px}
+.col.out .port{padding-left:30px}
+.port.virt{background:linear-gradient(180deg,#221e2b,#19171f);border-style:dashed}
+.port .vic{flex:none;width:22px;height:22px;border-radius:6px;display:grid;place-items:center;font-size:12px;color:var(--c);background:#0e1115;border:1px solid var(--line2)}
+.port .name{flex:1;min-width:0;font-size:15.5px;font-weight:620;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.port .cnt{font:700 12px var(--mono);color:var(--faint);min-width:18px;text-align:center}
+.port.linked .cnt{color:var(--c,var(--acc))}
+.port .led{flex:none;width:9px;height:9px;border-radius:50%;background:#2b313a;box-shadow:inset 0 1px 1px #0008}
+.port .led.on{background:var(--c,var(--acc));box-shadow:0 0 10px var(--c,var(--acc))}
+.port.busy .led{background:var(--amber);box-shadow:0 0 10px var(--amber);animation:blink .45s infinite alternate}
+@keyframes blink{to{opacity:.35}}
+.jack{position:absolute;top:50%;width:18px;height:18px;margin-top:-9px;border-radius:50%;
+  background:radial-gradient(circle,#07090b 0 35%,#3a424e 38% 100%);border:2px solid var(--c,#566070);box-shadow:0 0 0 3px #13171c}
+.col.in .jack{right:-9px}
+.col.out .jack{left:-9px}
+.port.linked .jack{box-shadow:0 0 0 3px #13171c,0 0 10px -2px var(--c,var(--acc))}
+.port.sel{border-color:var(--c,var(--acc));box-shadow:0 0 0 2px color-mix(in srgb,var(--c,var(--acc)) 35%,transparent)}
+.port.target{border-color:var(--acc);background:linear-gradient(180deg,#1e3a31,#16261f)}
+.board.dragging .port{cursor:grabbing}
+.prof{flex:none;height:26px;max-width:92px;padding:0 9px;border-radius:7px;border:1px solid var(--line2);background:#0e1115;
+  color:var(--faint);font:700 12px var(--mono);cursor:pointer;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.prof:hover{color:var(--text);border-color:#4a5462}
+.prof.set{color:var(--amber);border-color:#5d4820}
+.empty{color:var(--dim);font-size:14px;text-align:center;padding:18px 12px;border:1px dashed var(--line2);border-radius:13px}
+
+/* cabos */
+#wires{position:absolute;inset:0;width:100%;height:100%;z-index:1;pointer-events:none;overflow:visible}
+#wires .w{fill:none;stroke:var(--c);stroke-width:3.2;stroke-linecap:round;opacity:.9;transition:stroke-width .08s,opacity .08s}
+#wires .w.loop{stroke-dasharray:7 6}
+#wires .w.hot{stroke-width:5;opacity:1;filter:drop-shadow(0 0 5px var(--c))}
+#wires .w.sel{stroke-width:5;opacity:1}
+#wires .hit{fill:none;stroke:transparent;stroke-width:18;pointer-events:stroke;cursor:pointer}
+#wires .hit:hover + .w{stroke-width:4.6;opacity:1}
+#wires .tmp{fill:none;stroke:var(--acc);stroke-width:3;stroke-dasharray:6 6;opacity:.85}
+#labels{position:absolute;inset:0;z-index:3;pointer-events:none}
+.tag{position:absolute;transform:translate(-50%,-50%);pointer-events:auto;cursor:pointer;white-space:nowrap;
+  font:700 12px var(--mono);color:var(--c);background:#0b0e11;border:1px solid var(--c);border-radius:7px;padding:2px 7px;
+  box-shadow:0 4px 12px -4px #000}
+
+/* player e sysex */
+.deck{display:grid;grid-template-columns:1fr 1fr;gap:14px}
+@media (max-width:780px){.deck{grid-template-columns:1fr}}
+.dk{--c:var(--acc);position:relative;background:linear-gradient(180deg,var(--panel),#111418);border:1px solid var(--line);border-radius:18px;
+  padding:14px 16px 15px;display:flex;flex-direction:column;gap:12px;box-shadow:0 20px 40px -28px #000,inset 0 1px 0 #ffffff08;min-width:0}
+.dk.drop{border-color:var(--c);box-shadow:0 0 0 2px color-mix(in srgb,var(--c) 30%,transparent)}
+.dk-h{display:flex;align-items:center;gap:10px;min-width:0}
+.dk-ico{flex:none;width:32px;height:32px;border-radius:9px;display:grid;place-items:center;background:#0e1115;border:1px solid var(--line2);color:var(--c);font-size:14px}
+.dk-h b{font-size:13px;letter-spacing:.18em;font-weight:800;white-space:nowrap}
+.dk-file{flex:1;min-width:0;color:var(--dim);font-size:14px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.btn{height:34px;padding:0 13px;border-radius:9px;border:1px solid var(--line2);background:var(--panel2);color:var(--text);
+  cursor:pointer;font-size:13.5px;font-weight:600;white-space:nowrap;transition:.15s}
+.btn:hover:not(:disabled){border-color:#4d5868}
+.btn.pri{background:#173027;border-color:#2c6a55;color:var(--acc)}
+.btn.warn{background:#2a1517;border-color:#5a2529;color:var(--red)}
+.btn:disabled{opacity:.38;cursor:not-allowed}
+.transport{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.tp{width:42px;height:42px;border-radius:12px;border:1px solid var(--line2);background:var(--panel2);display:grid;place-items:center;cursor:pointer;color:var(--text)}
+.tp:hover:not(:disabled){border-color:#4d5868}
+.tp.play{background:var(--pink);border-color:var(--pink);color:#21101b}
+.tp.on{color:var(--pink);border-color:#6a3557;background:#2a1724}
+.tp:disabled{opacity:.38;cursor:not-allowed}
+.time{font:700 15px var(--mono);color:var(--text);min-width:116px}
+.time small{color:var(--faint);font-weight:600}
+.tempo{display:flex;align-items:center;gap:6px;margin-left:auto;font-size:13px;color:var(--dim)}
+.step{display:flex;align-items:center;border:1px solid var(--line2);border-radius:8px;overflow:hidden;background:#0e1115}
+.step button{width:30px;height:32px;border:0;background:none;cursor:pointer;color:var(--dim);font-size:15px}
+.step button:hover{background:#ffffff12;color:var(--text)}
+.step output{min-width:52px;text-align:center;font:700 14px var(--mono);color:var(--text);cursor:default}
+input[type=range]{width:100%;margin:0;accent-color:var(--c);height:20px;cursor:pointer}
+input[type=range]:disabled{cursor:not-allowed;opacity:.4}
+.opts{display:flex;flex-wrap:wrap;gap:8px 18px}
+.chk{display:flex;align-items:center;gap:8px;font-size:14px;color:var(--dim);cursor:pointer}
+.chk input{width:16px;height:16px;accent-color:var(--c);margin:0}
+.chk.dis{opacity:.45;cursor:not-allowed}
+.meta{font-size:13px;color:var(--faint);line-height:1.5}
+.meta b{color:var(--dim);font-weight:600}
+.prog{height:9px;border-radius:6px;background:#0b0e11;border:1px solid var(--line);overflow:hidden}
+.prog i{display:block;height:100%;width:0;background:linear-gradient(90deg,color-mix(in srgb,var(--c) 70%,#000),var(--c));transition:width .1s}
+.st{font-size:13.5px;color:var(--dim);min-height:19px}
+.st.err{color:#ffb0a6}
+.st.ok{color:var(--acc)}
+.dests{display:flex;flex-direction:column;gap:6px}
+.dest{display:flex;align-items:center;gap:8px;font-size:14px;background:#0e1115;border:1px solid var(--line);border-radius:9px;padding:7px 10px}
+.dest .n{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.dest .p{font:700 12px var(--mono);color:var(--amber)}
+.dest .e{font:600 12.5px var(--mono);color:var(--faint)}
+.row-end{display:flex;gap:8px;justify-content:flex-end;align-items:center}
+
+/* monitor */
+.monitor{display:flex;align-items:center;gap:12px;background:#090b0e;border:1px solid var(--line);border-radius:13px;
+  padding:12px 15px;font:14.5px var(--mono);color:#c2f7e1;box-shadow:inset 0 2px 10px #000a}
+.monitor .led{width:9px;height:9px;border-radius:50%;background:#2b313a;flex:none}
+.monitor .led.on{background:var(--acc);box-shadow:0 0 10px var(--acc)}
+.monitor .txt{flex:1;overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
+.monitor .src{color:var(--faint)}
+.bpm{color:var(--amber);white-space:nowrap;font-weight:700}
+footer{display:flex;justify-content:space-between;align-items:center;gap:12px;font-size:13px;color:var(--faint);padding:0 4px;flex-wrap:wrap}
+.link{background:none;border:0;color:var(--faint);cursor:pointer;padding:0;font-size:13px}
+.link:hover{color:var(--text)}
+.note{font-size:14px;color:#ffdca6;background:#2a2114;border:1px solid #4d3a1d;border-radius:13px;padding:12px 14px}
+
+/* janelas flutuantes */
+.pop{position:fixed;z-index:10;width:320px;background:linear-gradient(180deg,#1f242c,#171b21);border:1px solid var(--line2);
+  border-radius:15px;padding:14px;box-shadow:0 22px 44px -12px #000d;display:flex;flex-direction:column;gap:12px}
+.pop[hidden]{display:none}
+.pop-title{display:flex;align-items:center;gap:8px;font-size:14px;color:var(--dim);min-width:0}
+.pop-title .dot{width:10px;height:10px;border-radius:50%;background:var(--c);flex:none}
+.pop-title span{overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
+.pop-title b{color:var(--text);font-weight:650}
+.row{display:flex;align-items:center;justify-content:space-between;gap:10px;font-size:14px;color:var(--dim)}
+.row.col2{flex-direction:column;align-items:stretch;gap:7px}
+select{background:#0e1115;color:var(--text);border:1px solid var(--line2);border-radius:8px;height:32px;padding:0 8px;font:inherit;font-size:14px;max-width:190px}
+.tg{display:flex;flex-wrap:wrap;gap:6px}
+.tg button{height:30px;padding:0 10px;border-radius:8px;border:1px solid var(--line2);background:#0e1115;color:var(--dim);cursor:pointer;font-size:13px}
+.tg button:hover{color:var(--text)}
+.tg button.on{color:#1a0d0e;background:var(--red);border-color:var(--red);font-weight:650}
+.tg button:disabled{opacity:.35;cursor:not-allowed}
+.pop-foot{display:flex;justify-content:space-between;align-items:center;gap:10px;border-top:1px solid var(--line);padding-top:11px}
+.del{height:32px;padding:0 12px;border-radius:8px;border:1px solid #5a2529;background:#2a1517;color:var(--red);cursor:pointer;font-size:13px;font-weight:650}
+.del:hover{background:#3a1a1d}
+.tip{font-size:13px;line-height:1.45;color:var(--dim);background:#0e1115;border:1px solid var(--line);border-radius:9px;padding:9px 11px}
+.tip:empty{display:none}
+
+.idle{position:fixed;inset:0;z-index:20;background:#0b0d10de;backdrop-filter:blur(4px);display:grid;place-items:center}
+.idle[hidden]{display:none}
+.idle .box{text-align:center;padding:24px;max-width:340px;color:var(--dim);font-size:14px}
+.idle .box b{display:block;color:var(--text);font-size:16px;margin-bottom:8px}
+.idle .box button{margin-top:14px;height:38px;padding:0 16px;border-radius:10px;border:1px solid #2c6a55;background:#173027;color:var(--acc);cursor:pointer;font-weight:700}
+
+/* ================= GRAVADOR ASIO (escopo #rx) ================= */
+#rx{--c:#ff4d42;--txt:var(--text);--rec:#ff3b30;--ok:#30d158;--warn:#ffd60a}
+#rx .g-pill{display:flex;align-items:center;gap:8px;justify-content:flex-end;font:12.5px var(--mono);color:var(--faint);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#rx .dot{width:8px;height:8px;border-radius:50%;background:var(--faint);flex:none}
+#rx .dot.ok{background:var(--ok)} #rx .dot.err{background:var(--rec)} #rx .dot.rec{background:var(--rec);animation:gbl 1s steps(2) infinite}
+@keyframes gbl{50%{opacity:.2}}
+#rx .g-grid{display:grid;grid-template-columns:minmax(0,1.6fr) minmax(250px,1fr);gap:18px}
+@media (max-width:860px){#rx .g-grid{grid-template-columns:1fr}}
+#rx .g-row{display:flex;gap:10px;flex-wrap:wrap}
+#rx .g-row label{display:flex;flex-direction:column;gap:5px;font-size:11px;color:var(--faint);text-transform:uppercase;letter-spacing:.08em;flex:1;min-width:130px}
+#rx select,#rx input[type=text]{background:#0e1115;color:var(--text);border:1px solid var(--line2);border-radius:8px;height:34px;padding:0 9px;font:14px system-ui,sans-serif;max-width:none;outline:none}
+#rx select:focus,#rx input[type=text]:focus{border-color:#4d5868}
+#rx select:disabled,#rx input:disabled{opacity:.5}
+#rx .g-proc{display:flex;gap:16px;flex-wrap:wrap;align-items:center;margin-top:12px}
+#rx .g-opt{display:flex;align-items:center;gap:8px;font-size:13.5px;color:var(--dim);cursor:pointer}
+#rx .g-opt input{width:16px;height:16px;accent-color:var(--ok);margin:0}
+#rx .g-opt select{height:28px;font-size:13px;padding:0 6px}
+#rx .g-opt small{color:var(--faint);font-size:12px}
+#rx .err{display:none;margin-top:12px;padding:10px 12px;border-radius:9px;background:#3a1512;color:#ffb4ae;font-size:13px}
+#rx .err.show{display:flex;align-items:center;justify-content:space-between;gap:12px}
+#rx .raw{display:block;font:11px var(--mono);opacity:.75;margin-top:4px}
+#rx .meters{margin-top:14px}
+#rx .ch{display:grid;grid-template-columns:12px 14px 1fr 50px 34px;align-items:center;gap:9px;margin:7px 0}
+#rx .ch b{font:700 12px var(--mono);color:var(--dim)}
+#rx .bar{position:relative;height:15px;border-radius:4px;overflow:hidden;background:linear-gradient(90deg,#1f7a3a 0%,#30d158 72%,#ffd60a 85%,#ff9f0a 93%,#ff3b30 97%)}
+#rx .cover{position:absolute;top:0;right:0;bottom:0;background:#0b0e11;width:100%}
+#rx .hold{position:absolute;top:0;bottom:0;width:2px;background:#fff;left:0;opacity:0}
+#rx .seg{position:absolute;inset:0;background:repeating-linear-gradient(90deg,transparent 0 5px,rgba(11,14,17,.55) 5px 6px);pointer-events:none}
+#rx .clip{height:15px;border-radius:4px;background:#2a1311;border:1px solid #3a1d1a;cursor:pointer;font:700 9px var(--mono);color:#5c2f2b;display:flex;align-items:center;justify-content:center}
+#rx .clip.on{background:var(--rec);color:#fff;border-color:var(--rec)}
+#rx .gled{width:11px;height:11px;border-radius:50%;background:#26282d;border:1px solid #33363c}
+#rx .gled.on{background:var(--ok);border-color:var(--ok);box-shadow:0 0 8px rgba(48,209,88,.7)}
+#rx .gled.hot{background:var(--warn);border-color:var(--warn);box-shadow:0 0 8px rgba(255,214,10,.7)}
+#rx .gled.over{background:var(--rec);border-color:var(--rec);box-shadow:0 0 8px rgba(255,59,48,.8)}
+#rx .db{font:12px var(--mono);text-align:right;color:var(--dim);font-variant-numeric:tabular-nums}
+#rx .scale{position:relative;height:14px;margin:2px 93px 0 44px;font:10px var(--mono);color:var(--faint)}
+#rx .scale span{position:absolute;transform:translateX(-50%)}
+#rx .map{display:grid;grid-template-columns:repeat(auto-fit,minmax(84px,1fr));gap:7px;margin-top:12px}
+#rx .tile{background:#0e1115;border:1px solid var(--line);border-radius:10px;padding:7px 9px;cursor:pointer;text-align:left;color:var(--text);transition:border-color .12s}
+#rx .tile:hover{border-color:#4a4d55}
+#rx .tile.sel{border-color:var(--text);box-shadow:inset 0 0 0 1px var(--text)}
+#rx .tile.live:not(.sel){border-color:rgba(48,209,88,.55)}
+#rx .tile:disabled{cursor:not-allowed;opacity:.6}
+#rx .tile .lb{font:700 12px var(--mono)} #rx .tile .ty{font-size:10px;color:var(--faint);text-transform:uppercase;letter-spacing:.06em}
+#rx .mini{display:flex;flex-direction:column;gap:3px;margin-top:6px}
+#rx .mini div{height:5px;border-radius:2px;background:#24262b;overflow:hidden}
+#rx .mini div i{display:block;height:100%;width:0;background:var(--ok)}
+#rx .maphint{font-size:12.5px;color:var(--dim);margin-top:7px;min-height:17px}
+#rx .maphint b{color:var(--ok);font-weight:600}
+#rx .sig{display:flex;align-items:center;gap:11px;margin-top:10px;padding:9px 13px;border-radius:10px;border:1px solid var(--line);background:#0e1115;font-size:13px}
+#rx .sig .big{width:13px;height:13px;border-radius:50%;background:#3a3c42;flex:none}
+#rx .sig strong{font-weight:700;letter-spacing:.04em;white-space:nowrap}
+#rx .sig span{color:var(--dim)}
+#rx .sig.on{border-color:rgba(48,209,88,.45)} #rx .sig.on .big{background:var(--ok);box-shadow:0 0 10px var(--ok)} #rx .sig.on strong{color:var(--ok)}
+#rx .sig.low strong{color:var(--faint)}
+#rx .sig.hot{border-color:rgba(255,214,10,.5)} #rx .sig.hot .big{background:var(--warn);box-shadow:0 0 10px var(--warn)} #rx .sig.hot strong{color:var(--warn)}
+#rx .sig.over{border-color:rgba(255,59,48,.6)} #rx .sig.over .big{background:var(--rec);box-shadow:0 0 10px var(--rec)} #rx .sig.over strong{color:var(--rec)}
+#rx .sig.alert{animation:gpulse 1s ease-in-out infinite}
+@keyframes gpulse{50%{background:#2a1311}}
+#rx .g-right{display:flex;flex-direction:column;gap:12px;min-width:0}
+#rx .g-trans{display:flex;align-items:center;gap:20px}
+#rx .recbtn{width:86px;height:86px;border-radius:50%;border:3px solid #3a3f48;background:#0b0e11;cursor:pointer;display:flex;align-items:center;justify-content:center;flex:none;transition:border-color .15s,transform .08s}
+#rx .recbtn:hover{border-color:#5a616c} #rx .recbtn:active{transform:scale(.97)}
+#rx .recbtn i{display:block;width:36px;height:36px;border-radius:50%;background:var(--rec);transition:all .15s}
+#rx .recbtn.on{border-color:var(--rec)} #rx .recbtn.on i{width:27px;height:27px;border-radius:5px;background:#fff}
+#rx .recbtn:disabled{opacity:.35;cursor:not-allowed}
+#rx .g-time{font:300 44px/1 var(--mono);letter-spacing:-.02em;font-variant-numeric:tabular-nums}
+#rx .g-time small{font-size:22px;color:var(--faint)}
+#rx .g-sub{font:12px var(--mono);color:var(--dim);margin-top:7px;min-height:16px;overflow:hidden;text-overflow:ellipsis}
+#rx .g-sub .w{color:var(--warn)}
+#rx .g-hint{font-size:12.5px;color:var(--faint)}
+#rx kbd{font:11px var(--mono);border:1px solid var(--line2);border-bottom-width:2px;border-radius:4px;padding:1px 5px;color:var(--dim)}
+#rx .g-files{background:#0e1115;border:1px solid var(--line);border-radius:12px;padding:10px 12px;min-width:0}
+#rx .fh{display:flex;justify-content:space-between;align-items:center;gap:10px;margin-bottom:6px}
+#rx .fh .path{font:12px var(--mono);color:var(--faint);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+#rx .g-list{list-style:none;margin:0;padding:0;max-height:168px;overflow:auto}
+#rx .g-list li{display:flex;justify-content:space-between;gap:10px;padding:7px 0;border-top:1px solid var(--line);font-size:13px}
+#rx .g-list li span:first-child{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;min-width:0}
+#rx .g-list li span:last-child{font:12px var(--mono);color:var(--faint);white-space:nowrap}
+#rx .g-list li.new{animation:gfl 1.6s ease-out}
+@keyframes gfl{from{background:rgba(48,209,88,.18)}to{background:transparent}}
+#rx .g-empty{color:var(--faint);font-size:13px;padding:6px 0}
+.g-toast{max-width:90vw;text-align:center;position:fixed;left:50%;bottom:24px;transform:translateX(-50%) translateY(20px);opacity:0;z-index:30;
+  background:#e8e8ea;color:#111;padding:10px 16px;border-radius:10px;font-weight:600;font-size:14px;transition:all .25s;pointer-events:none}
+.g-toast.show{opacity:1;transform:translateX(-50%) translateY(0)}
+.chk select{height:26px;font-size:13px;padding:0 6px;max-width:80px}
+</style>
+</head>
+<body>
+<div class="app">
+  <header>
+    <div class="logo" aria-hidden="true">
+      <svg width="24" height="24" viewBox="0 0 24 24" fill="none">
+        <circle cx="12" cy="12" r="9.5" stroke="#5ef0b8" stroke-width="1.6"/>
+        <rect x="10.6" y="2" width="2.8" height="2.6" rx=".6" fill="#5ef0b8"/>
+        <g fill="#5ef0b8"><circle cx="6.6" cy="12" r="1.25"/><circle cx="17.4" cy="12" r="1.25"/>
+        <circle cx="8.2" cy="15.8" r="1.25"/><circle cx="15.8" cy="15.8" r="1.25"/><circle cx="12" cy="17.4" r="1.25"/></g>
+      </svg>
+    </div>
+    <div>
+      <h1>GRAVADOR + MIDI ROUTER <span class="rev">REV 3.0</span></h1>
+      <div class="sub"><span id="summary">iniciando…</span><span id="sx" class="pill">SYSEX</span></div>
+    </div>
+    <div class="spacer"></div>
+    <button class="ibtn" id="popout" title="Abrir em janela separada">
+      <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M14 4h6v6M20 4l-9 9M18 14v5a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V7a1 1 0 0 1 1-1h5"/></svg>
+    </button>
+    <button class="panic" id="panic" title="Para o player e o envio de SysEx e manda All Notes Off + Sustain Off em todas as saídas">PÂNICO</button>
+  </header>
+
+  <section class="dk" id="rx" style="--c:#ff4d42">
+    <div class="dk-h">
+      <span class="dk-ico">●</span><b>GRAVADOR ASIO</b>
+      <span class="dk-file g-pill"><span class="dot" id="dot"></span><span id="pill">conectando…</span></span>
+    </div>
+    <div class="g-grid">
+      <div>
+        <div class="g-row">
+          <label>Dispositivo ASIO<select id="dev"></select></label>
+          <label style="max-width:190px">Entradas<select id="pair"></select></label>
+          <label>Nome do arquivo<input type="text" id="prefix" value="Amostra" maxlength="60" spellcheck="false"></label>
+        </div>
+        <div class="g-proc">
+          <label class="g-opt"><input type="checkbox" id="limOn"> Limitador
+            <select id="limThr"><option value="-0.5">−0,5 dB</option><option value="-1">−1 dB</option><option value="-2">−2 dB</option><option value="-3">−3 dB</option><option value="-6">−6 dB</option><option value="-9">−9 dB</option><option value="-12">−12 dB</option></select></label>
+          <label class="g-opt"><input type="checkbox" id="normOn"> Normalizar para
+            <select id="normT"><option value="0">0,0 dBFS</option><option value="-0.3">−0,3 dBFS</option><option value="-1">−1,0 dBFS</option></select></label>
+          <span class="g-opt"><small>aplicado ao parar, antes de salvar</small></span>
+        </div>
+        <div class="err" id="err"><span><span id="errtxt"></span><span class="raw" id="errraw"></span></span><button class="btn" id="rescan">Reconectar</button></div>
+        <div class="meters">
+          <div class="ch"><span class="gled" id="sL"></span><b>L</b><div class="bar"><div class="cover" id="cL"></div><div class="hold" id="hL"></div><div class="seg"></div></div><div class="db" id="dL">−∞</div><div class="clip" id="kL" title="Clique para zerar">CLIP</div></div>
+          <div class="ch"><span class="gled" id="sR"></span><b>R</b><div class="bar"><div class="cover" id="cR"></div><div class="hold" id="hR"></div><div class="seg"></div></div><div class="db" id="dR">−∞</div><div class="clip" id="kR" title="Clique para zerar">CLIP</div></div>
+          <div class="scale" id="scale"></div>
+          <div class="map" id="map"></div>
+          <div class="maphint" id="maphint"></div>
+          <div class="sig low" id="sig"><i class="big"></i><strong id="sigT">SEM SINAL</strong><span id="sigD">Nada chegando nas entradas selecionadas.</span></div>
+        </div>
+      </div>
+      <div class="g-right">
+        <div class="g-trans">
+          <button class="recbtn" id="rec" title="Gravar / Parar (Espaço)"><i></i></button>
+          <div style="min-width:0">
+            <div class="g-time" id="time">00:00<small>.0</small></div>
+            <div class="g-sub" id="sub">&nbsp;</div>
+          </div>
+        </div>
+        <div class="g-hint"><kbd>Espaço</kbd> grava / para · <kbd>P</kbd> toca / pausa o Player</div>
+        <div class="g-files">
+          <div class="fh"><div class="path" id="folder">—</div><button class="btn" id="open">Abrir pasta</button></div>
+          <ul class="g-list" id="list"></ul>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <div id="msg"></div>
+
+  <div class="board" id="board">
+    <svg id="wires"></svg>
+    <div id="labels"></div>
+    <section class="col in"><div class="col-h"><b>MIDI IN</b><small>fontes</small></div><div class="ports" id="ins"></div></section>
+    <div class="mid"></div>
+    <section class="col out"><div class="col-h"><small>destinos · perfil de envio</small><b>MIDI OUT</b></div><div class="ports" id="outs"></div></section>
+  </div>
+
+  <div class="deck">
+    <!-- PLAYER -->
+    <section class="dk" id="plCard" style="--c:var(--pink)">
+      <div class="dk-h">
+        <span class="dk-ico">▶</span><b>PLAYER MIDI</b>
+        <span class="dk-file" id="plName">nenhum arquivo</span>
+        <button class="btn" id="plOpen">Abrir .mid</button>
+        <input type="file" id="plFile" accept=".mid,.midi,.kar,.rmi,audio/midi" hidden>
+      </div>
+      <input type="range" id="plSeek" min="0" max="1000" value="0" disabled aria-label="Posição">
+      <div class="transport">
+        <button class="tp" id="plRew" title="Voltar ao início" disabled>
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor"><rect x="4" y="5" width="3" height="14" rx="1"/><path d="M20 5v14L8 12z"/></svg></button>
+        <button class="tp play" id="plPlay" title="Tocar / pausar (tecla P)" disabled>
+          <svg id="icPlay" width="18" height="18" viewBox="0 0 24 24" fill="currentColor"><path d="M7 4v16l13-8z"/></svg>
+          <svg id="icPause" width="18" height="18" viewBox="0 0 24 24" fill="currentColor" style="display:none"><rect x="5" y="4" width="5" height="16" rx="1"/><rect x="14" y="4" width="5" height="16" rx="1"/></svg></button>
+        <button class="tp" id="plStop" title="Parar" disabled>
+          <svg width="15" height="15" viewBox="0 0 24 24" fill="currentColor"><rect x="5" y="5" width="14" height="14" rx="2"/></svg></button>
+        <button class="tp" id="plLoop" title="Repetir">
+          <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M17 2l3 3-3 3"/><path d="M4 11V9a4 4 0 0 1 4-4h12"/><path d="M7 22l-3-3 3-3"/><path d="M20 13v2a4 4 0 0 1-4 4H4"/></svg></button>
+        <span class="time" id="plTime">0:00 <small>/ 0:00</small></span>
+        <div class="tempo">Andamento
+          <div class="step"><button data-t="-5" title="−5%">−</button><output id="plTempo" title="Clique duplo: 100%">100%</output><button data-t="5" title="+5%">+</button></div>
+        </div>
+      </div>
+      <div class="opts">
+        <label class="chk"><input type="checkbox" id="plSendSx" checked> SysEx do arquivo <span id="plSxN" class="meta"></span></label>
+        <label class="chk" id="plRecL" title="Começa a gravar no Gravador ASIO ao tocar e para no fim do arquivo, depois da cauda. O arquivo recebe o nome do .mid."><input type="checkbox" id="plRec"> Gravar junto · cauda
+          <select id="plTail"><option value="0.5">0,5 s</option><option value="1">1 s</option><option value="2">2 s</option><option value="4">4 s</option><option value="8">8 s</option></select></label>
+        <label class="chk" id="plPreL"><input type="checkbox" id="plPre"> Antes de tocar, enviar o SysEx carregado ao lado</label>
+      </div>
+      <div class="st" id="plSt"></div>
+      <div class="meta" id="plInfo">Ligue o <b>Player MIDI</b> a um ou mais destinos com um cabo. Arraste um .mid para cá.</div>
+    </section>
+
+    <!-- SYSEX -->
+    <section class="dk" id="sxCard" style="--c:var(--violet)">
+      <div class="dk-h">
+        <span class="dk-ico">⧉</span><b>ENVIO SYSEX</b>
+        <span class="dk-file" id="sxName">nenhum arquivo</span>
+        <button class="btn" id="sxOpen">Abrir .syx</button>
+        <input type="file" id="sxFile" accept=".syx,.mid,.midi,.bin" hidden>
+      </div>
+      <div class="meta" id="sxInfo">Abra um .syx (ou um .mid para usar só o SysEx dele). Ligue o <b>Envio SysEx</b> aos destinos com um cabo.</div>
+      <div class="dests" id="sxDests"></div>
+      <div class="prog"><i id="sxBar"></i></div>
+      <div class="st" id="sxSt"></div>
+      <div class="row-end">
+        <button class="btn warn" id="sxCancel" disabled>Cancelar</button>
+        <button class="btn pri" id="sxSend" disabled>Enviar SysEx</button>
+      </div>
+    </section>
+  </div>
+
+  <div class="monitor">
+    <span class="led" id="monLed"></span>
+    <span class="txt" id="monTxt"><span class="src">aguardando MIDI…</span></span>
+    <span class="bpm" id="bpm"></span>
+  </div>
+  <footer>
+    <span>Arraste de uma fonte até um destino para ligar · clique no cabo para opções · clique no perfil da saída para ajustar a velocidade</span>
+    <button class="link" id="clear">Desligar tudo</button>
+  </footer>
+</div>
+<div class="g-toast" id="toast"></div>
+
+<!-- opções do cabo -->
+<div class="pop" id="pop" hidden>
+  <div class="pop-title"><span class="dot"></span><span><b id="popIn"></b> → <b id="popOut"></b></span></div>
+  <label class="row"><span>Canal de saída</span><select id="popCh"></select></label>
+  <div class="row"><span>Transpor</span>
+    <div class="step"><button data-d="-12" title="−1 oitava">«</button><button data-d="-1" title="−1 semitom">−</button><output id="popTr">0</output><button data-d="1" title="+1 semitom">+</button><button data-d="12" title="+1 oitava">»</button></div>
+  </div>
+  <div class="row col2"><span>Bloquear nesta conexão</span>
+    <div class="tg" id="popBlk">
+      <button data-b="clk" title="Clock, Start/Stop, Song Position">Clock</button>
+      <button data-b="sx">SysEx</button>
+      <button data-b="at" title="Aftertouch de canal e polifônico">Aftertouch</button>
+      <button data-b="pc">Program</button>
+      <button data-b="pb">Pitch bend</button>
+    </div>
+  </div>
+  <div class="pop-foot"><button class="link" id="popReset">Restaurar padrão</button><button class="del" id="popDel">Desligar cabo</button></div>
+</div>
+
+<!-- perfil de envio da saída -->
+<div class="pop" id="pfPop" hidden style="--c:var(--amber)">
+  <div class="pop-title"><span class="dot"></span><span>Perfil de envio · <b id="pfOut"></b></span></div>
+  <label class="row"><span>Teclado</span><select id="pfSel"></select></label>
+  <div class="row"><span>Pausa após cada SysEx</span>
+    <div class="step"><button data-g="-10" title="−10 ms">−</button><output id="pfGap">0 ms</output><button data-g="10" title="+10 ms">+</button></div>
+  </div>
+  <label class="row"><span>Velocidade</span>
+    <select id="pfRate">
+      <option value="100">100% · 3.125 B/s</option><option value="75">75%</option><option value="50">50%</option>
+      <option value="25">25%</option><option value="10">10%</option>
+    </select>
+  </label>
+  <div class="tip" id="pfTip"></div>
+  <div class="pop-foot"><button class="link" id="pfReset">Voltar aos valores do perfil</button><span class="meta" id="pfEst"></span></div>
+</div>
+
+<div class="idle" id="idle" hidden>
+  <div class="box"><b>Roteamento ativo em outra janela</b>Esta janela ficou em pausa para não duplicar as mensagens MIDI.<br><button id="claim">Usar esta janela</button></div>
+</div>
+
+<script>
+'use strict';
+const SEP = '␟', STORE = 'midirouter.v2', PSTORE = 'midirouter.prof.v1', OSTORE = 'midirouter.opts.v1';
+const $ = id => document.getElementById(id);
+const NS = 'http://www.w3.org/2000/svg';
+const COLORS = ['#5ef0b8','#ffb547','#6cc4ff','#c6f25a','#ff9466','#5fe3e3','#f2d35a','#9fe08a'];
+const PL = 'Player MIDI', SXL = 'Envio SysEx';
+const VIRTUAL = { [PL]:{ color:'#ff8fcf', icon:'▶' }, [SXL]:{ color:'#b69cff', icon:'⧉' } };
+const LA = 150;                 // antecipação do agendador (ms)
+const BYTE_MS = 0.32;           // 1 byte MIDI = 10 bits a 31.250 bps
+const S = { access:null, sysex:false, active:false, routes:{}, prof:{} };
+const label = new Map();
+const inColor = new Map();
+const inLeds = new Map(), outLeds = new Map(), wireEls = new Map();
+const held = new Map();         // conexão -> Set(canal*128+nota) tocando na saída
+
+/* ---------- perfis de envio por teclado ---------- */
+const PROFILES = {
+  gen:  { name:'Genérico', short:'', gap:0, rate:100,
+          tip:'Sem pausa extra: as mensagens saem na velocidade normal do MIDI. Bom para aparelhos modernos.' },
+  d50:  { name:'Roland D-50 / D-550', short:'D-50', gap:40, rate:100,
+          tip:'A Roland pede pelo menos 20 ms entre pacotes no envio sem handshake; aqui são 40 ms de margem. No D-50, ligue a recepção de Exclusive e desligue o Memory Protect antes de enviar.' },
+  jv:   { name:'Roland linha JV / XP', short:'JV', gap:30, rate:100,
+          tip:'Vale para JV-80, JV-880, JV-90, JV-1000, JV-1010, JV-1080, JV-2080 e XP. A Roland pede cerca de 20 ms entre pacotes DT1; aqui são 30 ms. Deixe Receive Exclusive (System) ligado.' },
+  mq:   { name:'Waldorf microQ', short:'microQ', gap:60, rate:100,
+          tip:'Valor inicial conservador: a Waldorf não publica um intervalo. Para a atualização de firmware em .mid, use o Player: ele segue o tempo do arquivo e espera cada envio terminar.' },
+  k3:   { name:'Kawai K3 / K3M', short:'K3', gap:120, rate:50,
+          tip:'Aparelho de 1986 com pouca memória de recepção: começa devagar (50% e 120 ms). Ligue a recepção de SysEx e desligue a proteção de memória.' },
+  an1x: { name:'Yamaha AN1x', short:'AN1x', gap:100, rate:100,
+          tip:'Valor inicial conservador. O Device Number do AN1x precisa bater com o do arquivo (ou estar em All).' },
+  ion:  { name:'Alesis Ion', short:'Ion', gap:100, rate:100,
+          tip:'Valor inicial conservador. Se o Ion acusar erro ou perder programas, aumente a pausa.' },
+};
+const GUESS = [[/d-?5?50\b/i,'d50'],[/\b(jv|xp)[- ]?\d/i,'jv'],[/micro ?q|\bmq\b/i,'mq'],[/\bk3m?\b/i,'k3'],[/an-?1x/i,'an1x'],[/\bion\b/i,'ion']];
+function prof(OL){
+  let p = S.prof[OL];
+  if (!p) {
+    const g = GUESS.find(([re]) => re.test(OL));
+    const id = g ? g[1] : 'gen';
+    p = { p:id, gap:PROFILES[id].gap, rate:PROFILES[id].rate };
+    if (g) { S.prof[OL] = p; saveProf(); }
+  }
+  return p;
+}
+function saveProf(){ try { localStorage.setItem(PSTORE, JSON.stringify(S.prof)); } catch {} }
+
+/* ---------- persistência ---------- */
+const DEFBLK = () => ({ clk:false, sx:false, at:false, pc:false, pb:false });
+const newRoute = () => ({ ch:0, tr:0, blk:DEFBLK() });
+try {
+  let r = JSON.parse(localStorage.getItem(STORE));
+  if (!r) {
+    const old = JSON.parse(localStorage.getItem('midirouter.v1')) || {};
+    r = {};
+    for (const [k, v] of Object.entries(old)) if (v && v.on) r[k] = { ch:v.ch||0, tr:v.tr||0, blk:{ ...DEFBLK(), ...(v.blk||{}) } };
+  }
+  S.routes = r || {};
+} catch { S.routes = {}; }
+try { S.prof = JSON.parse(localStorage.getItem(PSTORE)) || {}; } catch { S.prof = {}; }
+function save(){ try { localStorage.setItem(STORE, JSON.stringify(S.routes)); } catch {} }
+
+/* ---------- portas ---------- */
+const connected = kind => S.access ? [...S.access[kind].values()].filter(p => p.state === 'connected') : [];
+function buildLabels(){
+  label.clear();
+  for (const kind of ['inputs','outputs']) {
+    const n = {};
+    for (const p of S.access[kind].values()) {
+      const base = (p.name || 'Sem nome').trim();
+      n[base] = (n[base] || 0) + 1;
+      label.set(p.id, n[base] > 1 ? `${base} #${n[base]}` : base);
+    }
+  }
+}
+const outByLabel = L => connected('outputs').find(o => label.get(o.id) === L);
+const norm = s => s.toLowerCase().replace(/\s+/g, ' ').trim();
+const key = (i, o) => i + SEP + o;
+const split = k => k.split(SEP);
+const targets = src => Object.keys(S.routes).map(split).filter(([i, o]) => i === src && outByLabel(o)).map(([, o]) => o);
+
+/* ---------- fila por saída: mantém a ordem e espaça o SysEx ---------- */
+const Q = new Map();
+const q = OL => { let x = Q.get(OL); if (!x) Q.set(OL, x = { busy:0 }); return x; };
+let sendErrors = 0;
+function qSend(out, OL, m, ts){
+  const now = performance.now(), x = q(OL), p = prof(OL);
+  let t = Math.max(ts ?? now, now);
+  if (x.busy > t) t = x.busy;                      // nada passa à frente de um SysEx em andamento
+  const wire = m.length * BYTE_MS;
+  if (m[0] === 0xF0) x.busy = t + wire * 100 / p.rate + p.gap;
+  else if (x.busy > now) x.busy = t + wire;
+  try { if (t - now < 1) out.send(m); else out.send(m, t); return true; }
+  catch (e) { sendErrors++; lastSendError = e && e.message || String(e); return false; }
+}
+let lastSendError = '';
+function maxBusy(src){ let b = 0; for (const o of targets(src)) b = Math.max(b, q(o).busy); return b; }
+
+/* ---------- roteamento ---------- */
+function heldSet(k){ let s = held.get(k); if (!s) held.set(k, s = new Set()); return s; }
+function sendOffs(k, notes){
+  const OL = split(k)[1], out = outByLabel(OL); if (!out || !notes.length) return;
+  const chs = new Set();
+  for (const v of notes) { chs.add(v >> 7); qSend(out, OL, new Uint8Array([0x80 | (v >> 7), v & 127, 0])); }
+  for (const ch of chs) qSend(out, OL, new Uint8Array([0xB0 | ch, 64, 0]));
+}
+function releaseHeld(k){ const s = held.get(k); if (!s || !s.size) return; const a = [...s]; s.clear(); sendOffs(k, a); }
+// solta, depois da janela de antecipação, as notas de uma fonte que já estavam agendadas
+function releaseSrcLater(src){
+  const snap = [];
+  for (const [k, s] of held) if (split(k)[0] === src && s.size) { snap.push([k, [...s]]); s.clear(); }
+  if (snap.length) setTimeout(() => snap.forEach(([k, a]) => sendOffs(k, a)), LA + 40);
+}
+function transform(d, r, k){
+  const st = d[0];
+  if (st >= 0xF8) return (r.blk.clk && st !== 0xFE) ? null : d;
+  if (st === 0xF0 || st === 0xF7) return r.blk.sx ? null : d;
+  if (st > 0xF0) return (r.blk.clk && (st === 0xF2 || st === 0xF3)) ? null : d;
+  const t = st & 0xF0; let ch = st & 0x0F;
+  if (r.blk.at && (t === 0xA0 || t === 0xD0)) return null;
+  if (r.blk.pc && t === 0xC0) return null;
+  if (r.blk.pb && t === 0xE0) return null;
+  if (r.ch) ch = r.ch - 1;
+  if (!r.ch && !r.tr && t !== 0x80 && t !== 0x90) return d;
+  const m = Uint8Array.from(d); m[0] = t | ch;
+  if (t === 0x80 || t === 0x90 || t === 0xA0) {
+    if (r.tr) { const n = d[1] + r.tr; if (n < 0 || n > 127) return null; m[1] = n; }
+    if (t === 0x90 && d[2] > 0) heldSet(k).add(ch * 128 + m[1]);
+    else if (t !== 0xA0) heldSet(k).delete(ch * 128 + m[1]);
+  }
+  return m;
+}
+function dispatch(L, d, ts){
+  if (!S.access) return 0;
+  const rt = d[0] === 0xF8 || d[0] === 0xFE;
+  let n = 0;
+  for (const out of S.access.outputs.values()) {
+    if (out.state !== 'connected') continue;
+    const OL = label.get(out.id), k = key(L, OL), r = S.routes[k];
+    if (!r) continue;
+    const m = transform(d, r, k);
+    if (!m) continue;
+    if (qSend(out, OL, m, ts)) {
+      n++;
+      if (!rt) { flash(outLeds.get(OL)); flash(wireEls.get(k), 'hot', 90); }
+    }
+  }
+  return n;
+}
+function onMsg(inp, e){
+  if (!S.active) return;
+  const d = e.data, st = d[0], rt = st === 0xF8 || st === 0xFE;
+  const L = label.get(inp.id);
+  if (st === 0xF8) clockTick(e.timeStamp);
+  if (!rt) flash(inLeds.get(L));
+  const n = dispatch(L, d);
+  if (!rt) monitor(L, d, n);
+}
+function attach(){
+  for (const i of S.access.inputs.values()) i.onmidimessage = S.active ? (e => onMsg(i, e)) : null;
+}
+
+/* ---------- interface do painel ---------- */
+function flash(el, cls = 'on', ms = 70){
+  if (!el) return;
+  el.classList.add(cls); clearTimeout(el._t);
+  el._t = setTimeout(() => el.classList.remove(cls), ms);
+}
+function tagText(r){
+  const p = [];
+  if (r.ch) p.push('CH' + r.ch);
+  if (r.tr) p.push((r.tr > 0 ? '+' : '') + r.tr);
+  if (Object.values(r.blk).some(Boolean)) p.push('⊘');
+  return p.join(' ');
+}
+let sel = null;
+function makePort(side, L, color){
+  const v = VIRTUAL[L] && side === 'in';
+  const p = document.createElement('div');
+  p.className = 'port' + (v ? ' virt' : ''); p.dataset.side = side; p.dataset.label = L; p.title = L;
+  if (color) p.style.setProperty('--c', color);
+  const led = document.createElement('span'); led.className = 'led';
+  const name = document.createElement('span'); name.className = 'name'; name.textContent = L;
+  const cnt = document.createElement('span'); cnt.className = 'cnt';
+  const jack = document.createElement('span'); jack.className = 'jack';
+  if (side === 'in') {
+    if (v) { const ic = document.createElement('span'); ic.className = 'vic'; ic.textContent = VIRTUAL[L].icon; p.append(ic, name, cnt, jack); }
+    else p.append(led, name, cnt, jack);
+  } else {
+    const pb = document.createElement('button'); pb.className = 'prof'; pb.type = 'button';
+    p.append(jack, cnt, name, pb, led);
+  }
+  (side === 'in' ? inLeds : outLeds).set(L, led);
+  return p;
+}
+function paintProf(p){
+  const L = p.dataset.label, b = p.querySelector('.prof'); if (!b) return;
+  const pr = prof(L), def = PROFILES[pr.p] || PROFILES.gen;
+  const custom = pr.gap !== def.gap || pr.rate !== def.rate;
+  b.textContent = (def.short || 'perfil') + (custom ? '*' : '');
+  b.classList.toggle('set', pr.p !== 'gen' || custom);
+  b.title = `Perfil de envio: ${def.name} · pausa ${pr.gap} ms · velocidade ${pr.rate}%`;
+}
+function render(){
+  closePop(); closeProf();
+  const ins = connected('inputs'), outs = connected('outputs');
+  const insEl = $('ins'), outsEl = $('outs');
+  insEl.textContent = ''; outsEl.textContent = '';
+  inLeds.clear(); outLeds.clear(); inColor.clear();
+  ins.forEach((p, i) => inColor.set(label.get(p.id), COLORS[i % COLORS.length]));
+  for (const v in VIRTUAL) inColor.set(v, VIRTUAL[v].color);
+  if (!ins.length) insEl.insertAdjacentHTML('beforeend', '<div class="empty">Nenhum controlador MIDI.<br>Conecte o teclado.</div>');
+  for (const p of ins) { const L = label.get(p.id); insEl.append(makePort('in', L, inColor.get(L))); }
+  if (S.access) {
+    insEl.insertAdjacentHTML('beforeend', '<div class="vsep">INTERNOS</div>');
+    for (const v in VIRTUAL) insEl.append(makePort('in', v, VIRTUAL[v].color));
+  }
+  if (!outs.length) outsEl.innerHTML = '<div class="empty">Nenhuma saída MIDI.<br>Ligue os aparelhos.</div>';
+  for (const p of outs) { const el = makePort('out', label.get(p.id)); outsEl.append(el); paintProf(el); }
+  if (sel && !portEl(sel.side, sel.label)) sel = null;
+  if (sel) portEl(sel.side, sel.label).classList.add('sel');
+  drawWires();
+}
+const portEl = (side, L) => [...document.querySelectorAll(`.col.${side} .port`)].find(p => p.dataset.label === L);
+function jackPos(el){
+  const b = $('board').getBoundingClientRect(), j = el.querySelector('.jack').getBoundingClientRect();
+  return { x: j.left + j.width / 2 - b.left, y: j.top + j.height / 2 - b.top };
+}
+function curve(a, b){
+  const dx = Math.max(50, Math.abs(b.x - a.x) * .5);
+  return `M${a.x},${a.y} C${a.x + dx},${a.y} ${b.x - dx},${b.y} ${b.x},${b.y}`;
+}
+function svg(tag, attrs){ const e = document.createElementNS(NS, tag); for (const k in attrs) e.setAttribute(k, attrs[k]); return e; }
+
+function drawWires(){
+  const W = $('wires'), T = $('labels');
+  W.textContent = ''; T.textContent = ''; wireEls.clear();
+  const ins = new Map([...document.querySelectorAll('.col.in .port')].map(p => [p.dataset.label, p]));
+  const outs = new Map([...document.querySelectorAll('.col.out .port')].map(p => [p.dataset.label, p]));
+  const cIn = {}, cOut = {};
+  let n = 0;
+  for (const [k, r] of Object.entries(S.routes)) {
+    const [iL, oL] = split(k), pi = ins.get(iL), po = outs.get(oL);
+    if (!pi || !po) continue;
+    n++; cIn[iL] = (cIn[iL] || 0) + 1; cOut[oL] = (cOut[oL] || 0) + 1;
+    const a = jackPos(pi), b = jackPos(po), d = curve(a, b), c = inColor.get(iL);
+    const loop = !VIRTUAL[iL] && norm(iL) === norm(oL);
+    const g = svg('g', {}); g.style.setProperty('--c', c);
+    const hit = svg('path', { d, class:'hit' });
+    const w = svg('path', { d, class:'w' + (loop ? ' loop' : '') + (popKey === k ? ' sel' : '') });
+    hit.addEventListener('click', e => openPop(k, e.clientX, e.clientY));
+    g.append(hit, w); W.append(g); wireEls.set(k, w);
+    const t = tagText(r) || (loop ? '⟲' : '');
+    if (t) {
+      const tag = document.createElement('div'); tag.className = 'tag'; tag.textContent = t;
+      tag.style.setProperty('--c', c);
+      tag.style.left = (a.x + b.x) / 2 + 'px'; tag.style.top = (a.y + b.y) / 2 + 'px';
+      if (t === '⟲') tag.title = 'Mesmo aparelho: se ele tiver MIDI Thru/eco ligado, pode criar realimentação.';
+      tag.onclick = e => openPop(k, e.clientX, e.clientY);
+      T.append(tag);
+    }
+  }
+  for (const [L, p] of ins) { const c = cIn[L] || 0; p.classList.toggle('linked', c > 0); p.querySelector('.cnt').textContent = c || ''; }
+  for (const [L, p] of outs) { const c = cOut[L] || 0; p.classList.toggle('linked', c > 0); p.querySelector('.cnt').textContent = c || '';
+    const first = Object.keys(S.routes).find(k => split(k)[1] === L && ins.has(split(k)[0]));
+    p.style.setProperty('--c', first ? inColor.get(split(first)[0]) : ''); }
+  const ni = connected('inputs').length, no = outs.size;
+  $('summary').textContent = `${ni} entrada${ni !== 1 ? 's' : ''} · ${no} saída${no !== 1 ? 's' : ''} · ${n} ${n !== 1 ? 'conexões' : 'conexão'}`;
+  document.title = n ? `Gravador + MIDI Router · ${n}` : 'Gravador + MIDI Router';
+  refreshDeck();
+}
+
+/* ---------- ligar cabos ---------- */
+function connect(iL, oL){
+  const k = key(iL, oL);
+  if (!S.routes[k]) { S.routes[k] = newRoute(); save(); }
+  drawWires();
+}
+function removeRoute(k){ releaseHeld(k); delete S.routes[k]; save(); closePop(); drawWires(); }
+function setSel(s){
+  document.querySelectorAll('.port.sel').forEach(p => p.classList.remove('sel'));
+  sel = s; if (s) portEl(s.side, s.label)?.classList.add('sel');
+}
+let drag = null, tmp = null, tgt = null;
+$('board').addEventListener('pointerdown', e => {
+  if (e.target.closest('.prof')) return;
+  const p = e.target.closest('.port'); if (!p || e.button !== 0) return;
+  e.preventDefault(); closePop(); closeProf();
+  drag = { side:p.dataset.side, label:p.dataset.label, el:p, x0:e.clientX, y0:e.clientY, moved:false };
+});
+$('board').addEventListener('click', e => {
+  const b = e.target.closest('.prof'); if (!b) return;
+  const r = b.getBoundingClientRect();
+  openProf(b.closest('.port').dataset.label, r.left + r.width / 2, r.bottom);
+});
+window.addEventListener('pointermove', e => {
+  if (!drag) return;
+  if (!drag.moved && Math.hypot(e.clientX - drag.x0, e.clientY - drag.y0) > 5) {
+    drag.moved = true; $('board').classList.add('dragging');
+    tmp = svg('path', { class:'tmp' }); $('wires').append(tmp);
+  }
+  if (!drag.moved) return;
+  const b = $('board').getBoundingClientRect(), pt = { x:e.clientX - b.left, y:e.clientY - b.top };
+  const j = jackPos(drag.el);
+  tmp.setAttribute('d', drag.side === 'in' ? curve(j, pt) : curve(pt, j));
+  const t = document.elementFromPoint(e.clientX, e.clientY)?.closest('.port');
+  const ok = t && t.dataset.side !== drag.side ? t : null;
+  if (ok !== tgt) { tgt?.classList.remove('target'); tgt = ok; tgt?.classList.add('target'); }
+});
+window.addEventListener('pointerup', e => {
+  if (!drag) return;
+  const d = drag; drag = null;
+  $('board').classList.remove('dragging'); tmp?.remove(); tmp = null;
+  tgt?.classList.remove('target'); tgt = null;
+  const t = document.elementFromPoint(e.clientX, e.clientY)?.closest('.port');
+  if (d.moved) {
+    if (t && t.dataset.side !== d.side) d.side === 'in' ? connect(d.label, t.dataset.label) : connect(t.dataset.label, d.label);
+    setSel(null);
+    return;
+  }
+  if (sel && sel.side !== d.side) {
+    const [iL, oL] = d.side === 'in' ? [d.label, sel.label] : [sel.label, d.label];
+    const k = key(iL, oL);
+    S.routes[k] ? removeRoute(k) : connect(iL, oL);
+    setSel(null);
+  } else setSel(sel && sel.label === d.label && sel.side === d.side ? null : { side:d.side, label:d.label });
+});
+new ResizeObserver(() => drawWires()).observe($('board'));
+
+/* ---------- opções do cabo ---------- */
+let popKey = null;
+const pop = $('pop');
+(() => {
+  const s = $('popCh');
+  s.add(new Option('Igual à entrada', 0));
+  for (let i = 1; i <= 16; i++) s.add(new Option('Canal ' + i, i));
+})();
+function placePop(el, x, y){
+  el.hidden = false;
+  const w = el.offsetWidth, h = el.offsetHeight;
+  el.style.left = Math.min(Math.max(10, x - w / 2), innerWidth - w - 10) + 'px';
+  el.style.top = (y + 14 + h > innerHeight - 10 ? Math.max(10, y - h - 14) : y + 14) + 'px';
+}
+function fillPop(){
+  const r = S.routes[popKey]; if (!r) return closePop();
+  const [a, b] = split(popKey);
+  pop.style.setProperty('--c', inColor.get(a) || 'var(--acc)');
+  $('popIn').textContent = a; $('popOut').textContent = b;
+  $('popCh').value = r.ch;
+  $('popTr').textContent = (r.tr > 0 ? '+' : '') + r.tr;
+  for (const btn of $('popBlk').children) {
+    btn.classList.toggle('on', !!r.blk[btn.dataset.b]);
+    if (btn.dataset.b === 'sx') { btn.disabled = !S.sysex; if (!S.sysex) btn.title = 'SysEx não foi permitido pelo navegador'; }
+  }
+}
+function openPop(k, x, y){ setSel(null); closeProf(); popKey = k; fillPop(); placePop(pop, x, y); drawWires(); }
+function closePop(){
+  if (pop.hidden) return;
+  pop.hidden = true; popKey = null;
+  wireEls.forEach(w => w.classList.remove('sel'));
+}
+function editRoute(fn, releases){
+  const r = S.routes[popKey]; if (!r) return;
+  if (releases) releaseHeld(popKey);
+  fn(r); save(); fillPop(); drawWires();
+}
+$('popCh').onchange = e => editRoute(r => r.ch = +e.target.value, true);
+pop.querySelectorAll('.step button').forEach(b => b.onclick = () =>
+  editRoute(r => r.tr = Math.max(-48, Math.min(48, r.tr + +b.dataset.d)), true));
+$('popBlk').onclick = e => { const b = e.target.closest('button'); if (!b || b.disabled) return;
+  editRoute(r => r.blk[b.dataset.b] = !r.blk[b.dataset.b], b.dataset.b === 'pb'); };
+$('popReset').onclick = () => editRoute(r => Object.assign(r, newRoute()), true);
+$('popDel').onclick = () => removeRoute(popKey);
+
+/* ---------- perfil de envio da saída ---------- */
+let profKey = null;
+const pfPop = $('pfPop');
+for (const [id, p] of Object.entries(PROFILES)) $('pfSel').add(new Option(p.name, id));
+function fillProf(){
+  const pr = prof(profKey), def = PROFILES[pr.p];
+  $('pfOut').textContent = profKey;
+  $('pfSel').value = pr.p;
+  $('pfGap').textContent = pr.gap + ' ms';
+  if (![...$('pfRate').options].some(o => +o.value === pr.rate)) $('pfRate').add(new Option(pr.rate + '%', pr.rate));
+  $('pfRate').value = pr.rate;
+  $('pfTip').textContent = def.tip + (pr.rate < 100 ? ` A velocidade de ${pr.rate}% não muda o MIDI em si: acrescenta, depois de cada SysEx, a pausa que ele levaria para chegar nessa velocidade.` : '');
+  $('pfEst').textContent = SX.msgs.length ? `${SX.name}: ≈ ${fmtSec(estimate(SX.msgs, profKey))}` : '';
+}
+function openProf(L, x, y){ closePop(); profKey = L; prof(L); fillProf(); placePop(pfPop, x, y); }
+function closeProf(){ pfPop.hidden = true; profKey = null; }
+function editProf(fn){
+  const pr = { ...prof(profKey) }; fn(pr); S.prof[profKey] = pr; saveProf(); fillProf();
+  const el = portEl('out', profKey); if (el) paintProf(el);
+  refreshDeck();
+}
+$('pfSel').onchange = e => editProf(p => { const d = PROFILES[e.target.value]; p.p = e.target.value; p.gap = d.gap; p.rate = d.rate; });
+pfPop.querySelectorAll('[data-g]').forEach(b => b.onclick = () => editProf(p => p.gap = Math.max(0, Math.min(1000, p.gap + +b.dataset.g))));
+$('pfRate').onchange = e => editProf(p => p.rate = +e.target.value);
+$('pfReset').onclick = () => editProf(p => { const d = PROFILES[p.p]; p.gap = d.gap; p.rate = d.rate; });
+
+document.addEventListener('pointerdown', e => {
+  if (!pop.hidden && !pop.contains(e.target) && !e.target.closest('.hit,.tag')) closePop();
+  if (!pfPop.hidden && !pfPop.contains(e.target) && !e.target.closest('.prof')) closeProf();
+});
+document.addEventListener('keydown', e => {
+  const typing = /SELECT|INPUT/.test(document.activeElement?.tagName || '') && document.activeElement.type !== 'range' && document.activeElement.type !== 'checkbox';
+  if (e.key === 'Escape') { closePop(); closeProf(); setSel(null); }
+  if ((e.key === 'Delete' || e.key === 'Backspace') && popKey && !typing) removeRoute(popKey);
+  if (e.code === 'KeyP' && !typing && P.ev.length && !e.repeat && !e.ctrlKey && !e.metaKey && !e.altKey) { e.preventDefault(); P.playing ? plPause() : plPlay(); }
+});
+
+/* ---------- leitura de arquivos ---------- */
+function parseSMF(buf){
+  let d = new Uint8Array(buf), p = 0;
+  const tag = at => String.fromCharCode(d[at], d[at+1], d[at+2], d[at+3]);
+  if (tag(0) === 'RIFF') {                                   // .rmi
+    let o = 12; while (o + 8 <= d.length && tag(o) !== 'data') o += 8 + (d[o+4] | d[o+5]<<8 | d[o+6]<<16 | d[o+7]<<24);
+    if (o + 8 > d.length) throw new Error('arquivo RMI sem dados MIDI');
+    d = d.subarray(o + 8);
+  }
+  if (tag(0) !== 'MThd') throw new Error('não é um arquivo MIDI padrão');
+  const u32 = () => { const v = (d[p]<<24 | d[p+1]<<16 | d[p+2]<<8 | d[p+3]) >>> 0; p += 4; return v; };
+  const u16 = () => { const v = d[p]<<8 | d[p+1]; p += 2; return v; };
+  p = 4; const hl = u32(); const fmt = u16(), ntr = u16(), div = u16(); p = 8 + hl;
+  const raw = []; let order = 0, names = [];
+  for (let t = 0; t < ntr && p + 8 <= d.length; t++) {
+    while (p + 8 <= d.length && tag(p) !== 'MTrk') { p += 4; p += 4 + u32() - 4; }
+    if (p + 8 > d.length) break;
+    p += 4; const len = u32(), end = Math.min(d.length, p + len);
+    let tick = 0, rs = 0, pend = null;
+    const vlq = () => { let v = 0, b; do { b = d[p++]; v = (v << 7) | (b & 127); } while (b & 128 && p < end); return v; };
+    while (p < end) {
+      tick += vlq();
+      let st = d[p];
+      if (st & 0x80) p++; else st = rs;
+      if (st === 0xFF) {
+        const ty = d[p++], l = vlq(), data = d.subarray(p, p + l); p += l;
+        if (ty === 0x51 && l === 3) raw.push({ tick, tempo:(data[0]<<16 | data[1]<<8 | data[2]), o:order++ });
+        else if (ty === 0x2F) raw.push({ tick, eot:true, o:order++ });
+        else if (ty === 0x03 && !names[t]) names[t] = new TextDecoder('latin1').decode(data).trim();
+      } else if (st === 0xF0 || st === 0xF7) {
+        const l = vlq(), data = d.slice(p, p + l); p += l; rs = 0;
+        if (st === 0xF0) {
+          const m = new Uint8Array(l + 1); m[0] = 0xF0; m.set(data, 1);
+          if (data[l - 1] === 0xF7) raw.push({ tick, d:m, sx:true, o:order++ }); else pend = { tick, parts:[m] };
+        } else if (pend) {
+          pend.parts.push(data);
+          if (data[l - 1] === 0xF7) {
+            const tot = pend.parts.reduce((a, b) => a + b.length, 0), m = new Uint8Array(tot); let o = 0;
+            for (const x of pend.parts) { m.set(x, o); o += x.length; }
+            raw.push({ tick:pend.tick, d:m, sx:true, o:order++ }); pend = null;
+          }
+        } else if (l && (data[0] >= 0xF8 || data[0] === 0xF0)) raw.push({ tick, d:data, sx:data[0] === 0xF0, o:order++ });
+      } else if (st >= 0x80 && st < 0xF0) {
+        rs = st;
+        const n = (st & 0xF0) === 0xC0 || (st & 0xF0) === 0xD0 ? 1 : 2;
+        const m = new Uint8Array(n + 1); m[0] = st; for (let i = 1; i <= n; i++) m[i] = d[p++] & 127;
+        raw.push({ tick, d:m, o:order++ });
+      } else { p = end; }   // byte inválido: abandona a trilha
+    }
+    p = end;
+  }
+  raw.sort((a, b) => a.tick - b.tick || a.o - b.o);
+  // mapa de andamento -> milissegundos
+  let ev = [], tempo = 500000, lt = 0, lms = 0, firstTempo = null, maxMs = 0;
+  const smpte = div & 0x8000;
+  const msPerTick = smpte ? 1000 / ((256 - (div >> 8)) * (div & 255)) : null;
+  for (const r of raw) {
+    const ms = smpte ? r.tick * msPerTick : lms + (r.tick - lt) * tempo / 1000 / div;
+    if (!smpte) { lms = ms; lt = r.tick; }
+    maxMs = Math.max(maxMs, ms);
+    if (r.tempo) { tempo = r.tempo; if (firstTempo === null) firstTempo = tempo; continue; }
+    if (r.eot) continue;
+    ev.push({ ms, d:r.d, sx:!!r.sx });
+  }
+  return { ev, dur:maxMs, fmt, ntr, bpm: 60000000 / (firstTempo || 500000), names:names.filter(Boolean) };
+}
+function parseSyx(buf){
+  const d = new Uint8Array(buf), out = []; let s = -1;
+  for (let i = 0; i < d.length; i++) {
+    const b = d[i];
+    if (b === 0xF0) s = i;
+    else if (b === 0xF7 && s >= 0) { out.push(d.slice(s, i + 1)); s = -1; }
+    else if (b & 0x80 && b < 0xF8) s = -1;          // status no meio: mensagem quebrada, descarta
+  }
+  return out;
+}
+function detect(msgs){
+  const m = msgs.find(x => x.length > 4); if (!m) return '';
+  const id = m[1];
+  if (id === 0x41) return ({0x14:'Roland D-50 / D-550', 0x46:'Roland JV-80 / 880 / 90 / 1000', 0x6A:'Roland JV-1080 / 2080 / 1010 · XP'})[m[3]] || 'Roland';
+  if (id === 0x3E) return m[2] === 0x10 ? 'Waldorf Q / microQ' : 'Waldorf';
+  if (id === 0x40) return 'Kawai';
+  if (id === 0x43) return 'Yamaha';
+  if (id === 0 && m[2] === 0 && m[3] === 0x0E) return 'Alesis';
+  if (id === 0x7E || id === 0x7F) return 'Universal (padrão MIDI)';
+  return '';
+}
+const DET2PROF = { 'Roland D-50 / D-550':'d50', 'Roland JV-80 / 880 / 90 / 1000':'jv', 'Roland JV-1080 / 2080 / 1010 · XP':'jv', 'Waldorf Q / microQ':'mq' };
+const fmtTime = ms => { const s = Math.max(0, Math.floor(ms / 1000)); return Math.floor(s / 60) + ':' + String(s % 60).padStart(2, '0'); };
+const fmtSec = ms => ms < 1000 ? Math.round(ms) + ' ms' : (ms / 1000).toLocaleString('pt-BR', { maximumFractionDigits:1 }) + ' s';
+const fmtN = n => n.toLocaleString('pt-BR');
+function estimate(msgs, OL){
+  const p = prof(OL); let t = 0;
+  for (const m of msgs) t += m.length * BYTE_MS * 100 / p.rate + p.gap;
+  return t;
+}
+
+/* ---------- player ---------- */
+const P = { ev:[], dur:0, name:'', nsx:0, playing:false, waiting:false, pos:0, aPerf:0, aPos:0, idx:0, tempo:1, loop:false, sendSx:true, pre:false, last:0, recSync:false, tail:2, recOwned:false };
+try { Object.assign(P, JSON.parse(localStorage.getItem(OSTORE)) || {}); } catch {}
+P.playing = false; P.waiting = false; P.recOwned = false;
+const saveOpts = () => { try { localStorage.setItem(OSTORE, JSON.stringify({ loop:P.loop, sendSx:P.sendSx, pre:P.pre, tempo:P.tempo, recSync:P.recSync, tail:P.tail })); } catch {} };
+const songNow = t => P.aPos + (t - P.aPerf) * P.tempo;
+const plPos = () => P.playing && !P.waiting ? Math.max(0, Math.min(songNow(performance.now()), P.dur)) : P.pos;
+function idxAt(ms){ let lo = 0, hi = P.ev.length; while (lo < hi) { const m = (lo + hi) >> 1; P.ev[m].ms < ms ? lo = m + 1 : hi = m; } return lo; }
+function plStatus(t, cls = ''){ const e = $('plSt'); e.textContent = t; e.className = 'st' + (cls ? ' ' + cls : ''); }
+
+async function loadMid(file){
+  try {
+    const r = parseSMF(await file.arrayBuffer());
+    plStop(true);
+    Object.assign(P, { ev:r.ev, dur:r.dur, name:file.name, nsx:r.ev.filter(e => e.sx).length, pos:0, idx:0 });
+    $('plName').textContent = file.name; $('plName').title = file.name;
+    const notes = r.ev.filter(e => (e.d[0] & 0xF0) === 0x90).length;
+    $('plInfo').innerHTML = `Formato ${r.fmt} · ${r.ntr} trilha${r.ntr !== 1 ? 's' : ''} · <b>${Math.round(r.bpm * 10) / 10} BPM</b> · ${fmtN(r.ev.length)} eventos · ${fmtN(notes)} notas` +
+      (r.names.length ? `<br>${r.names.slice(0, 4).map(esc).join(' · ')}${r.names.length > 4 ? ' …' : ''}` : '');
+    plStatus(targets(PL).length ? '' : 'Ligue o Player MIDI a um destino para ouvir.');
+    refreshDeck();
+  } catch (e) { plStatus('Não foi possível ler o arquivo: ' + e.message, 'err'); }
+}
+function chase(pos){
+  if (pos <= 0) return;
+  const st = {};           // último Program, CCs e Pitch Bend de cada canal até a posição
+  for (let i = 0, n = idxAt(pos); i < n; i++) {
+    const d = P.ev[i].d, t = d[0] & 0xF0, ch = d[0] & 15;
+    if (t === 0xC0 || t === 0xB0 || t === 0xE0) { const c = st[ch] ||= { cc:{} };
+      if (t === 0xC0) c.pc = d; else if (t === 0xE0) c.pb = d; else if (d[1] !== 123 && d[1] !== 120) c.cc[d[1]] = d; }
+  }
+  for (const c of Object.values(st)) {
+    if (c.cc[0]) dispatch(PL, c.cc[0]); if (c.cc[32]) dispatch(PL, c.cc[32]);
+    if (c.pc) dispatch(PL, c.pc);
+    for (const [n, d] of Object.entries(c.cc)) if (n !== '0' && n !== '32') dispatch(PL, d);
+    if (c.pb) dispatch(PL, c.pb);
+  }
+}
+function startFrom(pos, delay = 0){
+  chase(pos);
+  P.idx = idxAt(pos); P.aPos = pos; P.aPerf = performance.now() + delay; P.last = 0;
+}
+
+/* ---------- REC sincronizado com o Gravador ASIO ---------- */
+let recTailT = null;
+async function recBegin(){
+  if (!P.recSync || !window.GRAV) return true;
+  clearTimeout(recTailT);
+  if (GRAV.isRec()) return true;                       // já gravando (manual ou de antes): só segue
+  try { await GRAV.start(P.name.replace(/\.[^.]+$/, '')); P.recOwned = true; return true; }
+  catch (e) { plStatus('Gravador: ' + e.message, 'err'); return false; }
+}
+function recEnd(now){
+  if (!P.recOwned || !window.GRAV) return;
+  P.recOwned = false; clearTimeout(recTailT);
+  recTailT = setTimeout(() => { if (!P.playing && GRAV.isRec()) GRAV.stop(); }, now ? 0 : (P.tail * 1000 + LA));
+}
+function goPlay(pos, delay){                               // liga o gravador (se pedido) e só então toca
+  if (!P.recSync) { startFrom(pos, delay); return; }
+  P.waiting = true; plStatus('Armando o gravador…');
+  recBegin().then(ok => {
+    P.waiting = false;
+    if (!P.playing) { recEnd(true); refreshDeck(); return; }
+    if (!ok) { P.playing = false; refreshDeck(); return; }
+    plStatus(''); startFrom(pos, Math.max(delay, 120));   // 120 ms de folga: o ataque da 1ª nota entra inteiro
+    refreshDeck();
+  });
+}
+function plPlay(){
+  if (!P.ev.length || !S.active || P.playing) return;
+  if (!targets(PL).length) { plStatus('Ligue um cabo do Player MIDI até um destino.', 'err'); return; }
+  if (P.pos >= P.dur) P.pos = 0;
+  P.playing = true; plStatus('');
+  if (P.pre && SX.msgs.length && P.pos === 0) {
+    if (J) { P.playing = false; plStatus('Espere o envio de SysEx em andamento terminar.', 'err'); return; }
+    P.waiting = true; plStatus(`Enviando ${SX.name} antes de tocar…`);
+    startJob(PL, SX.msgs, 'pre', ok => {
+      P.waiting = false;
+      if (!ok || !P.playing) { P.playing = false; plStatus('Envio do SysEx interrompido; nada foi tocado.', 'err'); refreshDeck(); return; }
+      plStatus(''); goPlay(0, 150);
+    });
+  } else goPlay(P.pos, 0);
+  refreshDeck();
+}
+function plPause(){
+  if (!P.playing) return;
+  if (P.waiting) { cancelJob(); }
+  P.pos = plPos(); P.playing = false; P.waiting = false;
+  releaseSrcLater(PL); recEnd(); refreshDeck();
+}
+function plStop(quiet){
+  if (P.waiting) cancelJob();
+  const was = P.playing; P.playing = false; P.waiting = false; P.pos = 0; P.idx = 0;
+  if (was) { releaseSrcLater(PL); recEnd(); }
+  if (!quiet) plStatus('');
+  refreshDeck();
+}
+function plSeek(ms){
+  ms = Math.max(0, Math.min(P.dur, ms));
+  if (P.playing && !P.waiting) { releaseSrcLater(PL); startFrom(ms); }
+  else P.pos = ms;
+  refreshDeck();
+}
+function plTick(){
+  if (!P.playing || P.waiting) return;
+  const now = performance.now();
+  // se um destino ainda está recebendo SysEx, o arquivo espera (atualizações de firmware em .mid dependem disso)
+  if (P.last && maxBusy(PL) > now + LA) { P.aPerf += now - P.last; P.last = now; return; }
+  P.last = now;
+  const hz = songNow(now + LA);
+  let mon = null;
+  while (P.idx < P.ev.length && P.ev[P.idx].ms <= hz) {
+    const e = P.ev[P.idx++];
+    if (e.sx && !P.sendSx) continue;
+    const n = dispatch(PL, e.d, P.aPerf + (e.ms - P.aPos) / P.tempo);
+    if (e.d[0] < 0xF8) mon = [e.d, n];
+    if (e.sx && maxBusy(PL) > now + LA) break;
+  }
+  if (mon) monitor(PL, mon[0], mon[1]);
+  if (P.idx >= P.ev.length && songNow(now) >= P.dur) {
+    if (P.loop) { releaseSrcLater(PL); startFrom(0, 30); }
+    else { P.playing = false; P.pos = 0; releaseSrcLater(PL); recEnd(); refreshDeck(); }
+  }
+}
+function setTempo(f){
+  f = Math.max(.25, Math.min(2, Math.round(f * 100) / 100));
+  if (P.playing && !P.waiting) { const now = performance.now(); P.aPos = songNow(now); P.aPerf = now; }
+  P.tempo = f; saveOpts(); refreshDeck();
+}
+
+/* ---------- envio de SysEx ---------- */
+const SX = { msgs:[], name:'', bytes:0, det:'' };
+let J = null, lastJob = null;
+async function loadSyx(file){
+  try {
+    const buf = await file.arrayBuffer(), h = new Uint8Array(buf, 0, 4);
+    const isMid = String.fromCharCode(...h) === 'MThd' || String.fromCharCode(...h) === 'RIFF';
+    const msgs = isMid ? parseSMF(buf).ev.filter(e => e.sx).map(e => e.d) : parseSyx(buf);
+    if (!msgs.length) throw new Error('nenhuma mensagem SysEx completa (F0 … F7) encontrada');
+    if (J) cancelJob();
+    Object.assign(SX, { msgs, name:file.name, bytes:msgs.reduce((a, m) => a + m.length, 0), det:detect(msgs) });
+    $('sxName').textContent = file.name; $('sxName').title = file.name;
+    $('sxBar').style.width = '0';
+    sxStatus(isMid ? 'SysEx extraído do .mid; o tempo do arquivo é ignorado aqui (use o Player para seguir o tempo).' : '');
+    refreshDeck();
+  } catch (e) { sxStatus('Não foi possível ler o arquivo: ' + e.message, 'err'); }
+}
+function sxStatus(t, cls = ''){ const e = $('sxSt'); e.textContent = t; e.className = 'st' + (cls ? ' ' + cls : ''); }
+function startJob(src, msgs, kind, done){
+  sendErrors = 0;
+  J = { src, msgs, kind, done, i:0, t0:performance.now(), n:msgs.length };
+}
+function cancelJob(){
+  if (!J) return;
+  const j = J; J = null;
+  for (const o of targets(j.src)) q(o).busy = Math.min(q(o).busy, performance.now() + LA);
+  if (j.kind === 'sx') sxStatus(`Cancelado depois de ${j.i} de ${j.n} mensagens.`, 'err');
+  j.done && j.done(false);
+  refreshDeck();
+}
+function jobTick(){
+  if (!J) return;
+  const now = performance.now();
+  if (!targets(J.src).length) { const j = J; cancelJob(); if (j.kind === 'sx') sxStatus('Envio parado: o cabo do Envio SysEx foi desligado.', 'err'); return; }
+  let mb = maxBusy(J.src);
+  while (J.i < J.n && mb <= now + LA) { dispatch(J.src, J.msgs[J.i++]); mb = maxBusy(J.src); }
+  if (J.i >= J.n && mb <= now) {
+    const j = J; J = null; lastJob = j;
+    const dt = performance.now() - j.t0;
+    if (sendErrors) { const msg = `${sendErrors} mensagem${sendErrors > 1 ? 's' : ''} recusada${sendErrors > 1 ? 's' : ''} pelo Chrome (${lastSendError}).`;
+      j.kind === 'sx' ? sxStatus(msg, 'err') : plStatus(msg, 'err'); }
+    else if (j.kind === 'sx') sxStatus(`Enviado: ${j.n} mensage${j.n !== 1 ? 'ns' : 'm'} em ${fmtSec(dt)}.`, 'ok');
+    j.done && j.done(!sendErrors);
+    refreshDeck();
+  }
+}
+$('sxSend').onclick = () => {
+  if (!SX.msgs.length || J) return;
+  if (!S.sysex) { sxStatus('O Chrome não liberou SysEx. Permita “Dispositivos MIDI” com controle total e recarregue.', 'err'); return; }
+  if (!targets(SXL).length) { sxStatus('Ligue um cabo do Envio SysEx até o teclado de destino.', 'err'); return; }
+  startJob(SXL, SX.msgs, 'sx'); sxStatus('Enviando…'); refreshDeck();
+};
+$('sxCancel').onclick = cancelJob;
+
+/* ---------- estado dos painéis ---------- */
+function esc(s){ return String(s).replace(/[&<>"]/g, c => ({ '&':'&amp;', '<':'&lt;', '>':'&gt;', '"':'&quot;' })[c]); }
+function refreshDeck(){
+  const has = P.ev.length > 0;
+  for (const id of ['plPlay','plStop','plRew']) $(id).disabled = !has;
+  $('plSeek').disabled = !has;
+  $('icPlay').style.display = P.playing ? 'none' : ''; $('icPause').style.display = P.playing ? '' : 'none';
+  $('plLoop').classList.toggle('on', P.loop);
+  $('plTempo').textContent = Math.round(P.tempo * 100) + '%';
+  $('plSendSx').checked = P.sendSx; $('plPre').checked = P.pre;
+  $('plRec').checked = P.recSync; $('plTail').value = String(P.tail);
+  $('plSxN').textContent = has ? `(${P.nsx})` : '';
+  $('plPreL').classList.toggle('dis', !SX.msgs.length);
+  $('plPre').disabled = !SX.msgs.length;
+  $('plPreL').title = SX.msgs.length ? `Envia ${SX.name} pelos cabos do Player, com o perfil de cada destino, e só então toca.` : 'Abra um .syx no painel Envio SysEx para usar esta opção.';
+  // sysex
+  const tg = targets(SXL);
+  $('sxSend').disabled = !SX.msgs.length || !!J;
+  $('sxCancel').disabled = !J || J.kind !== 'sx';
+  if (SX.msgs.length) {
+    const sug = DET2PROF[SX.det];
+    $('sxInfo').innerHTML = `<b>${fmtN(SX.msgs.length)}</b> mensage${SX.msgs.length !== 1 ? 'ns' : 'm'} · ${fmtN(SX.bytes)} bytes` +
+      (SX.det ? ` · detectado: <b>${esc(SX.det)}</b>` : '');
+    const box = $('sxDests'); box.textContent = '';
+    if (!tg.length) box.innerHTML = '<div class="meta">Sem destino: arraste um cabo de <b>Envio SysEx</b> até o teclado.</div>';
+    for (const o of tg) {
+      const pr = prof(o), d = document.createElement('div'); d.className = 'dest';
+      const warn = sug && pr.p !== sug ? ` title="O arquivo parece ser de ${esc(SX.det)}, mas este destino usa o perfil ${esc(PROFILES[pr.p].name)}."` : '';
+      d.innerHTML = `<span class="n">${esc(o)}</span><span class="p"${warn}>${esc(PROFILES[pr.p].short || 'Genérico')}${warn ? ' ⚠' : ''}</span><span class="e">≈ ${fmtSec(estimate(SX.msgs, o))}</span>`;
+      box.append(d);
+    }
+  } else $('sxDests').textContent = '';
+  if (profKey) fillProf();
+}
+function uiTick(){
+  const now = performance.now();
+  if (P.ev.length) {
+    const pos = plPos();
+    $('plTime').innerHTML = `${fmtTime(pos)} <small>/ ${fmtTime(P.dur)}</small>`;
+    if (!seeking) $('plSeek').value = P.dur ? Math.round(pos / P.dur * 1000) : 0;
+  }
+  if (J) {
+    const pct = J.n ? J.i / J.n : 1;
+    if (J.kind === 'sx') { $('sxBar').style.width = (pct * 100).toFixed(1) + '%'; sxStatus(`Enviando ${J.i} de ${J.n}…`); }
+    else plStatus(`Enviando ${SX.name} antes de tocar… ${Math.round(pct * 100)}%`);
+  } else if (lastJob && lastJob.kind === 'sx') { $('sxBar').style.width = '100%'; lastJob = null; }
+  document.querySelectorAll('.col.out .port').forEach(p => p.classList.toggle('busy', (Q.get(p.dataset.label)?.busy || 0) > now + 30));
+}
+setInterval(uiTick, 100);
+
+/* controles do player */
+let seeking = false;
+$('plOpen').onclick = () => $('plFile').click();
+$('plFile').onchange = e => { const f = e.target.files[0]; if (f) loadMid(f); e.target.value = ''; };
+$('sxOpen').onclick = () => $('sxFile').click();
+$('sxFile').onchange = e => { const f = e.target.files[0]; if (f) loadSyx(f); e.target.value = ''; };
+$('plPlay').onclick = () => P.playing ? plPause() : plPlay();
+$('plStop').onclick = () => plStop();
+$('plRew').onclick = () => plSeek(0);
+$('plLoop').onclick = () => { P.loop = !P.loop; saveOpts(); refreshDeck(); };
+$('plSeek').addEventListener('input', () => { seeking = true; $('plTime').innerHTML = `${fmtTime(+$('plSeek').value / 1000 * P.dur)} <small>/ ${fmtTime(P.dur)}</small>`; });
+$('plSeek').addEventListener('change', () => { seeking = false; plSeek(+$('plSeek').value / 1000 * P.dur); });
+document.querySelectorAll('[data-t]').forEach(b => b.onclick = () => setTempo(P.tempo + +b.dataset.t / 100));
+$('plTempo').ondblclick = () => setTempo(1);
+$('plSendSx').onchange = e => { P.sendSx = e.target.checked; saveOpts(); };
+$('plPre').onchange = e => { P.pre = e.target.checked; saveOpts(); };
+$('plRec').onchange = e => { P.recSync = e.target.checked; saveOpts(); };
+$('plTail').onchange = e => { P.tail = +e.target.value; saveOpts(); };
+
+/* arrastar arquivos para a janela */
+for (const [card, fn] of [['plCard', loadMid], ['sxCard', loadSyx]]) {
+  const c = $(card);
+  c.addEventListener('dragover', e => { e.preventDefault(); c.classList.add('drop'); });
+  c.addEventListener('dragleave', () => c.classList.remove('drop'));
+  c.addEventListener('drop', e => { e.preventDefault(); e.stopPropagation(); c.classList.remove('drop'); const f = e.dataTransfer.files[0]; if (f) fn(f); });
+}
+window.addEventListener('dragover', e => e.preventDefault());
+window.addEventListener('drop', e => {
+  e.preventDefault(); const f = e.dataTransfer.files[0]; if (!f) return;
+  /\.syx$|\.bin$/i.test(f.name) ? loadSyx(f) : loadMid(f);
+});
+
+/* ---------- temporizador (Worker: continua preciso com a aba em segundo plano) ---------- */
+function tick(){ if (S.active) { jobTick(); plTick(); } }
+(function startClock(){
+  let fallback = false;
+  const useInterval = () => { if (!fallback) { fallback = true; setInterval(tick, 20); } };
+  try {
+    const url = URL.createObjectURL(new Blob(['setInterval(()=>postMessage(0),20)'], { type:'text/javascript' }));
+    const w = new Worker(url);
+    w.onmessage = tick; w.onerror = useInterval;
+  } catch { useInterval(); }
+})();
+
+/* ---------- monitor e clock ---------- */
+const NN = ['C','C#','D','D#','E','F','F#','G','G#','A','A#','B'];
+const note = n => NN[n % 12] + (Math.floor(n / 12) - 1);
+function describe(d){
+  const st = d[0];
+  if (st === 0xF0) return `SysEx · ${d.length} bytes`;
+  if (st >= 0xF0) return ({0xF2:'Song Position',0xF3:'Song Select',0xF6:'Tune Request',0xFA:'▶ Start',0xFB:'▶ Continue',0xFC:'■ Stop',0xFF:'Reset'})[st] || 'Sistema ' + st.toString(16).toUpperCase();
+  const t = st & 0xF0, ch = (st & 15) + 1;
+  const m = {
+    0x90: d[2] ? `Note On  ${note(d[1])}  vel ${d[2]}` : `Note Off ${note(d[1])}`,
+    0x80: `Note Off ${note(d[1])}`,
+    0xA0: `Poly AT  ${note(d[1])}  ${d[2]}`,
+    0xB0: `CC ${d[1]} = ${d[2]}`,
+    0xC0: `Program ${d[1] + 1}`,
+    0xD0: `Aftertouch ${d[1]}`,
+    0xE0: `Pitch Bend ${((d[2] << 7) | d[1]) - 8192}`,
+  }[t];
+  return `${m}  · ch ${ch}`;
+}
+let monPending = null;
+function monitor(L, d, n){
+  const first = !monPending;
+  monPending = { L, d, n };
+  flash($('monLed'));
+  if (first) requestAnimationFrame(() => {
+    const { L, d, n } = monPending; monPending = null;
+    const t = $('monTxt'); t.textContent = '';
+    const s = document.createElement('span'); s.className = 'src'; s.textContent = L + ' › ';
+    t.append(s, describe(d) + (n ? `  → ${n} saída${n > 1 ? 's' : ''}` : '  → sem conexão'));
+  });
+}
+const clk = []; let lastClk = -1e9;
+function clockTick(ts){ clk.push(ts); if (clk.length > 49) clk.shift(); lastClk = ts; }
+setInterval(() => {
+  const el = $('bpm');
+  if (clk.length >= 13 && performance.now() - lastClk < 800) {
+    const per = (clk[clk.length - 1] - clk[0]) / (clk.length - 1);
+    el.textContent = '♩ ' + (60000 / (per * 24)).toFixed(1);
+  } else { el.textContent = ''; if (performance.now() - lastClk > 800) clk.length = 0; }
+}, 250);
+
+/* ---------- pânico, desligar tudo ---------- */
+function allOff(){
+  for (const out of connected('outputs')) {
+    try { for (let ch = 0; ch < 16; ch++) { out.send([0xB0|ch, 64, 0]); out.send([0xB0|ch, 123, 0]); out.send([0xB0|ch, 120, 0]); } } catch {}
+  }
+}
+$('panic').onclick = () => {
+  if (J) cancelJob();
+  P.playing = false; P.waiting = false; P.pos = plPos(); recEnd(true);
+  Q.forEach(x => x.busy = 0); held.clear();
+  allOff(); setTimeout(allOff, LA + 60);           // repete depois do que já estava agendado
+  refreshDeck();
+  const b = $('panic'); b.classList.add('fired'); setTimeout(() => b.classList.remove('fired'), 220);
+};
+$('clear').onclick = () => {
+  if (!Object.keys(S.routes).length || !confirm('Desligar todos os cabos?')) return;
+  if (J) cancelJob(); if (P.playing) plPause();
+  for (const k of Object.keys(S.routes)) releaseHeld(k);
+  S.routes = {}; save(); closePop(); drawWires();
+};
+
+/* ---------- uma janela ativa por vez ---------- */
+const ME = Math.random().toString(36).slice(2);
+let bc = null; try { bc = new BroadcastChannel('midi-router'); } catch {}
+function claim(){
+  S.active = true; $('idle').hidden = true;
+  if (S.access) attach();
+  bc && bc.postMessage({ t:'claim', id:ME });
+}
+function goIdle(){
+  if (J) cancelJob(); if (P.playing) plPause();
+  S.active = false; $('idle').hidden = false;
+  if (S.access) { for (const k of Object.keys(S.routes)) releaseHeld(k); attach(); }
+}
+if (bc) bc.onmessage = e => { if (e.data?.t === 'claim' && e.data.id !== ME && S.active) goIdle(); };
+$('claim').onclick = claim;
+$('popout').onclick = () => window.open(location.href, 'midirouter', 'width=1040,height=860');
+
+/* ---------- início ---------- */
+let sig = '', stT;
+const portSig = () => [...connected('inputs'), ...connected('outputs')].map(p => p.id).join('|');
+function onState(){
+  clearTimeout(stT);
+  stT = setTimeout(() => {
+    const now = portSig(); if (now === sig) return; sig = now;
+    buildLabels();
+    for (const k of [...held.keys()]) if (!outByLabel(split(k)[1])) held.delete(k);
+    if (S.active) attach();
+    render();
+  }, 120);
+}
+const showNote = html => { $('msg').innerHTML = `<div class="note">${html}</div>`; };
+async function init(){
+  refreshDeck();
+  if (!navigator.requestMIDIAccess) { showNote('Este navegador não tem Web MIDI. Abra o arquivo no <b>Google Chrome</b> ou no Edge.'); $('summary').textContent = 'sem Web MIDI'; render(); return; }
+  try { S.access = await navigator.requestMIDIAccess({ sysex:true }); S.sysex = true; }
+  catch {
+    try { S.access = await navigator.requestMIDIAccess(); }
+    catch { showNote('Acesso MIDI negado. Clique no ícone à esquerda do endereço, permita <b>Dispositivos MIDI</b> e recarregue a página.'); $('summary').textContent = 'acesso negado'; render(); return; }
+  }
+  $('sx').classList.toggle('ok', S.sysex);
+  $('sx').title = S.sysex ? 'SysEx liberado' : 'SysEx não permitido — o resto funciona normalmente';
+  if (!S.sysex) showNote('O Chrome não liberou <b>SysEx</b>: o Player toca notas e controles, mas o envio de SysEx fica desativado. Permita “Dispositivos MIDI” com controle total e recarregue.');
+  S.access.onstatechange = onState;
+  sig = portSig(); buildLabels(); render(); claim();
+}
+init();
+</script>
+<script>
+/* ================= GRAVADOR ASIO (isolado) ================= */
+(function(){
+'use strict';
+
+const $ = s => document.querySelector(s);   // local: não mexe no $ do Router
+const MIN_DB = -60;
+const TICKS = [-60,-48,-36,-24,-18,-12,-6,-3,0];
+let S = null, busy = false, lastFilesKey = '', lastDevKey = '', newName = null;
+const meter = { L:{disp:MIN_DB, hold:MIN_DB, holdT:0, raw:0}, R:{disp:MIN_DB, hold:MIN_DB, holdT:0, raw:0} };
+
+const pos = db => Math.max(0, Math.min(1, (db - MIN_DB) / -MIN_DB));
+const toDb = v => v > 0 ? Math.max(MIN_DB, 20*Math.log10(v)) : MIN_DB;
+$('#scale').innerHTML = TICKS.map(t => `<span style="left:${pos(t)*100}%">${t}</span>`).join('');
+
+async function api(path, body){
+  const r = await fetch(path, body === undefined ? {} :
+    {method:'POST', headers:{'Content-Type':'application/json'}, body:JSON.stringify(body)});
+  const j = await r.json();
+  if (j && j.ok === false) throw new Error(j.error || 'erro');
+  return j;
+}
+function toast(msg, ms=2600){ const t=$('#toast'); t.textContent=msg; t.classList.add('show'); clearTimeout(t._h); t._h=setTimeout(()=>t.classList.remove('show'),ms); }
+function getProc(){ return {limiter:$('#limOn').checked, thr:+$('#limThr').value, normalize:$('#normOn').checked, target:+$('#normT').value}; }
+function procReport(f){
+  const p = f.proc || {}, parts = [`Salvo: ${f.name}`];
+  if (p.gr && p.gr < -0.05) parts.push(`limitador ${p.gr.toFixed(1)} dB`);
+  if (p.norm != null) parts.push(`normalizado ${p.norm >= 0 ? '+' : ''}${p.norm.toFixed(1)} dB`);
+  if (p.skipped_limiter) parts.push('limitador pulado (gravação > 30 min)');
+  if (p.clips) parts.push(`⚠ ${p.clips} clipe(s) NA FONTE — regrave com menos ganho`);
+  if (p.error) parts.push('⚠ processamento falhou, salvo sem processar');
+  return parts.join(' · ');
+}
+// preferências de processamento (padrão: limitador −1 dB + normalizar 0 dBFS)
+(function(){
+  let o = {limiter:true, thr:-1, normalize:true, target:0};
+  try{ o = Object.assign(o, JSON.parse(localStorage.getItem('proc')||'{}')); }catch(_){}
+  $('#limOn').checked=o.limiter; $('#limThr').value=String(o.thr); $('#normOn').checked=o.normalize; $('#normT').value=String(o.target);
+  ['#limOn','#limThr','#normOn','#normT'].forEach(q => $(q).addEventListener('change', () => { try{ localStorage.setItem('proc', JSON.stringify(getProc())); }catch(_){} }));
+})();
+const fmtSize = b => b > 1e9 ? (b/1e9).toFixed(2)+' GB' : (b/1e6).toFixed(1)+' MB';
+const fmtDur = s => { const m=Math.floor(s/60), r=(s%60); return m ? `${m}:${String(Math.floor(r)).padStart(2,'0')}` : r.toFixed(1)+' s'; };
+const esc = s => s.replace(/[&<>"]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+
+function render(){
+  const rec = S.state === 'recording';
+  const dot = $('#dot');
+  dot.className = 'dot ' + (rec ? 'rec' : S.state === 'error' ? 'err' : 'ok');
+  $('#pill').textContent = S.deviceName
+    ? `${S.deviceName} · ASIO · ${(S.samplerate/1000).toFixed(1)} kHz · ${S.bits}-bit${S.demo?' · DEMO':''}`
+    : 'nenhum dispositivo ASIO';
+
+  // dispositivos / pares (só reconstrói se mudou)
+  const devKey = JSON.stringify([S.devices, S.device, S.pair, S.pairs]);
+  if (devKey !== lastDevKey){
+    lastDevKey = devKey;
+    $('#dev').innerHTML = S.devices.map(d => `<option value="${d.id}" ${d.id===S.device?'selected':''}>${esc(d.name)}</option>`).join('')
+      || '<option>—</option>';
+    let o=''; for (let i=0;i<S.pairs;i++) o += `<option value="${i}" ${i===S.pair?'selected':''}>${pairLabel(i).full}</option>`;
+    $('#pair').innerHTML = o || '<option>—</option>';
+    buildMap();
+  }
+  $('#dev').disabled = $('#pair').disabled = $('#prefix').disabled = rec || busy;
+  ['#limOn','#limThr','#normOn','#normT'].forEach(q => $(q).disabled = rec || busy);
+
+  const e = $('#err');
+  e.classList.toggle('show', !!S.error);
+  $('#errtxt').textContent = S.error || '';
+  $('#errraw').textContent = S.rawError ? 'Detalhe do driver: ' + S.rawError : '';
+  document.querySelectorAll('#rx .tile').forEach(b => b.disabled = rec || busy);
+
+  const btn = $('#rec');
+  btn.classList.toggle('on', rec);
+  btn.disabled = busy || (!rec && S.state === 'error');
+
+  const secs = S.frames / S.samplerate;
+  const m = Math.floor(secs/60), s = Math.floor(secs%60), d = Math.floor((secs*10)%10);
+  const h = Math.floor(m/60);
+  $('#time').innerHTML = (h ? `${h}:${String(m%60).padStart(2,'0')}` : String(m).padStart(2,'0')) + ':' + String(s).padStart(2,'0') + `<small>.${d}</small>`;
+  $('#sub').innerHTML = rec
+    ? `● ${esc(S.recName)} · ${fmtSize(S.frames*6)}` + (S.xruns ? ` · <span class="w">⚠ ${S.xruns} falha(s) de buffer — aumente o buffer ASIO no iD Mixer</span>` : '')
+    : '&nbsp;';
+
+  $('#kL').classList.toggle('on', S.clip[0]);
+  $('#kR').classList.toggle('on', S.clip[1]);
+  $('#folder').textContent = S.folder; $('#folder').title = S.folder;
+
+  const fk = JSON.stringify(S.files);
+  if (fk !== lastFilesKey){
+    lastFilesKey = fk;
+    $('#list').innerHTML = S.files.length
+      ? S.files.map(f => `<li class="${f.name===newName?'new':''}"><span>${esc(f.name)}</span><span>${f.proc && f.proc.clips ? '<b style="color:var(--rec)">⚠ clipe</b> · ' : ''}${f.proc && f.proc.norm != null ? 'norm · ' : ''}${fmtDur(f.dur)} · ${fmtSize(f.size)}</span></li>`).join('')
+      : '<div class="g-empty">Nenhuma gravação ainda.</div>';
+  }
+}
+
+// polling do motor (~30 Hz)
+let offline = false;
+async function poll(){
+  try{
+    S = await api('/api/status');
+    meter.L.raw = Math.max(meter.L.raw, S.peak[0]);
+    meter.R.raw = Math.max(meter.R.raw, S.peak[1]);
+    (S.allPeak||[]).forEach((v,i) => { allRaw[i] = Math.max(allRaw[i]||0, v); });
+    if (offline){ offline=false; }
+    render();
+  }catch(err){
+    offline = true;
+    $('#dot').className='dot err';
+    $('#pill').textContent= location.protocol === 'file:' ? 'gravador indisponível: abra pelo "Iniciar Gravador.bat"' : 'motor desligado — rode "Iniciar Gravador.bat"';
+    $('#rec').disabled = true;
+  }
+  setTimeout(poll, offline ? 1000 : 33);
+}
+
+// ---- mapa de entradas
+let allRaw = [], allDisp = [], allLast = [];
+function pairLabel(i){
+  const aud = S && S.deviceName && /audient/i.test(S.deviceName) && S.pairs >= 5;
+  if (aud){
+    if (i === 0) return {lb:'Analógica', ty:'Entradas 1–2', full:'Analógica'};
+    if (i <= 4)  return {lb:`${2*i-1} – ${2*i}`, ty:'ADAT', full:`${2*i-1} – ${2*i}`};
+    if (i === 5 && S.pairs === 6) return {lb:'Loopback', ty:'Áudio do PC', full:'Loopback (áudio do PC)'};
+  }
+  return {lb:`${2*i+1} – ${2*i+2}`, ty:'Entradas', full:`${2*i+1} – ${2*i+2}`};
+}
+function buildMap(){
+  let h=''; for (let i=0;i<(S?S.pairs:0);i++){ const L=pairLabel(i);
+    h += `<button class="tile ${i===S.pair?'sel':''}" data-p="${i}"><div class="ty">${L.ty}</div><div class="lb">${L.lb}</div>
+          <div class="mini"><div><i id="m${2*i}"></i></div><div><i id="m${2*i+1}"></i></div></div></button>`; }
+  $('#map').innerHTML = h;
+  document.querySelectorAll('#rx .tile').forEach(b => b.onclick = () => selectPair(+b.dataset.p));
+}
+function selectPair(i){
+  if (!S || S.state === 'recording') return;
+  api('/api/config', {pair:i}).catch(x => toast(x.message));
+}
+function animMap(t, dt){
+  if (!S) return;
+  const live = [];
+  for (let c=0;c<S.pairs*2;c++){
+    const db = toDb(allRaw[c]||0); allRaw[c]=0;
+    allDisp[c] = db >= (allDisp[c]??MIN_DB) ? db : Math.max(db, allDisp[c] - 24*dt);
+    if (db > SIG_DB) allLast[c] = t;
+    const el = document.getElementById('m'+c);
+    if (el){ el.style.width = (pos(allDisp[c])*100)+'%';
+      el.style.background = allDisp[c] > -1 ? 'var(--rec)' : allDisp[c] > -6 ? 'var(--warn)' : 'var(--ok)'; }
+    live[c] = t - (allLast[c]||-1e9) < 600;
+  }
+  const withSig = [];
+  document.querySelectorAll('#rx .tile').forEach(b => { const i=+b.dataset.p, on = live[2*i]||live[2*i+1];
+    b.classList.toggle('live', on); b.classList.toggle('sel', i===S.pair); if (on) withSig.push(i); });
+  if (t - (animMap._t||0) > 200){ animMap._t = t;
+    const cur = withSig.includes(S.pair);
+    $('#maphint').innerHTML = !withSig.length ? 'Nenhuma entrada com sinal no momento.'
+      : cur ? `Entrada selecionada: <b>${pairLabel(S.pair).full}</b>.`
+      : `Sinal chegando em <b>${withSig.map(i=>pairLabel(i).full).join(', ')}</b> — clique no par para selecioná-lo.`;
+  }
+}
+
+// ---- indicador "tem sinal chegando?"
+const SIG_DB = -54;           // acima disso = há sinal (ruído de fundo da iD14 fica bem abaixo)
+let silentSince = performance.now(), sigTxtT = 0;
+function updateSignal(t){
+  if (t - sigTxtT < 100) return; sigTxtT = t;
+  const live = k => t - (meter[k].lastSig||-1e9) < 400;
+  const L = live('L'), R = live('R');
+  const top = Math.max(meter.L.hold, meter.R.hold);
+  const rec = S && S.state === 'recording';
+  const el = $('#sig');
+  let cls, T, D;
+  if (!S || S.state === 'error' || offline){ cls='low'; T='SEM ENTRADA'; D='Motor ou driver ASIO não conectado.'; }
+  else if (!L && !R){
+    const secs = (t - silentSince)/1000;
+    cls = 'low' + (rec && secs > 3 ? ' alert' : '');
+    T = 'SEM SINAL';
+    D = rec && secs > 3 ? `Gravando silêncio há ${Math.floor(secs)} s — confira cabo, ganho e o par de entradas.`
+                        : `Nada chegando nas entradas ${$('#pair').selectedOptions[0]?.text || ''}. Confira cabo, ganho e o par selecionado.`;
+  } else {
+    silentSince = t;
+    const lado = L && R ? 'L e R' : L ? 'só no L (canal R mudo)' : 'só no R (canal L mudo)';
+    if (top > -1){ cls='over'; T='SINAL ESTOURANDO'; D=`Pico ${top.toFixed(1)} dBFS — reduza o ganho na iD14.`; }
+    else if (top > -6){ cls='hot'; T='SINAL ALTO'; D=`Pico ${top.toFixed(1)} dBFS em ${lado} — pouca folga, considere baixar o ganho.`; }
+    else if (top < -30){ cls='on'; T='SINAL FRACO'; D=`Pico ${top.toFixed(1)} dBFS em ${lado} — dá para subir o ganho (ideal: picos entre −18 e −6).`; }
+    else { cls='on'; T='SINAL OK'; D=`Chegando em ${lado} · pico ${top.toFixed(1)} dBFS.`; }
+  }
+  el.className = 'sig ' + cls; $('#sigT').textContent = T; $('#sigD').textContent = D;
+}
+
+// animação dos medidores (balística: subida instantânea, queda ~24 dB/s, hold 1,5 s)
+let lastT = performance.now();
+function anim(t){
+  const dt = (t - lastT)/1000; lastT = t;
+  for (const k of ['L','R']){
+    const m = meter[k], db = toDb(m.raw); m.raw = 0;
+    m.disp = db >= m.disp ? db : Math.max(db, m.disp - 24*dt);
+    if (db >= m.hold){ m.hold = db; m.holdT = t; }
+    else if (t - m.holdT > 1500){ m.hold = Math.max(MIN_DB, m.hold - 30*dt); }
+    $('#c'+k).style.width = ((1 - pos(m.disp))*100) + '%';
+    const hEl = $('#h'+k);
+    hEl.style.left = `calc(${pos(m.hold)*100}% - 2px)`;
+    hEl.style.opacity = m.hold > MIN_DB + 0.5 ? 1 : 0;
+    // LED de presença + leitura numérica (valor de pico segurado, atualizado ~8x/s)
+    if (db > SIG_DB) m.lastSig = t;
+    const live = t - (m.lastSig||-1e9) < 250;
+    $('#s'+k).className = 'gled' + (!live ? '' : m.disp > -1 ? ' over' : m.disp > -6 ? ' hot' : ' on');
+    if (t - (m.txtT||0) > 120){ m.txtT = t; $('#d'+k).textContent = m.hold <= MIN_DB + 0.5 ? '−∞' : m.hold.toFixed(1); }
+  }
+  updateSignal(t);
+  animMap(t, dt);
+  requestAnimationFrame(anim);
+}
+
+async function toggle(){
+  if (busy || !S) return;
+  busy = true; render();
+  try{
+    if (S.state === 'recording'){
+      toast('Processando e salvando…');
+      const r = await api('/api/stop', {});
+      if (r.file){ newName = r.file.name; toast(procReport(r.file), r.file.proc && r.file.proc.clips ? 7000 : 3500); }
+    } else {
+      await api('/api/start', {prefix: $('#prefix').value, proc: getProc()});
+    }
+  }catch(e){ toast(e.message); }
+  busy = false;
+}
+
+$('#rec').onclick = toggle;
+document.addEventListener('keydown', e => {
+  if (e.code !== 'Space' || e.repeat) return;
+  const a = document.activeElement, tag = a ? a.tagName : '';
+  if (tag === 'INPUT' && a.type === 'text') return;            // digitando o nome do arquivo
+  e.preventDefault(); if (a && a.blur && a !== document.body) a.blur(); toggle();
+});
+$('#prefix').addEventListener('keydown', e => { if (e.key === 'Enter') e.target.blur(); });
+$('#dev').onchange = e => api('/api/config', {device: +e.target.value}).catch(x => toast(x.message));
+$('#pair').onchange = e => api('/api/config', {pair: +e.target.value}).catch(x => toast(x.message));
+$('#rescan').onclick = () => api('/api/rescan', {}).then(()=>toast('Reconectado')).catch(x => toast(x.message));
+$('#open').onclick = () => api('/api/open-folder', {});
+$('#kL').onclick = $('#kR').onclick = () => api('/api/clip-reset', {});
+window.addEventListener('beforeunload', e => { if (S && S.state==='recording'){ e.preventDefault(); e.returnValue=''; } });
+
+try{ const p = localStorage.getItem('prefix'); if (p) $('#prefix').value = p; }catch(_){}
+$('#prefix').addEventListener('change', e => { try{ localStorage.setItem('prefix', e.target.value); }catch(_){} });
+
+
+// interface usada pelo Player MIDI (REC sincronizado)
+window.GRAV = {
+  isRec: () => !!S && S.state === 'recording',
+  async start(prefix){
+    if (!S || offline) throw new Error('motor do gravador desligado');
+    if (S.state === 'error') throw new Error(S.error || 'sem entrada de áudio');
+    if (S.state === 'recording') return;
+    busy = true;
+    try { await api('/api/start', {prefix: prefix || $('#prefix').value, proc: getProc()}); S.state = 'recording'; }
+    finally { busy = false; }
+  },
+  stop(){ if (S && S.state === 'recording' && !busy) return toggle(); }
+};
+// sinal de vida para o motor (Worker: não é freado com a aba em segundo plano) e aviso ao fechar
+if (location.protocol.startsWith('http')) {
+  try {
+    const src = `setInterval(()=>fetch(${JSON.stringify(location.origin + '/api/ping')},{cache:'no-store'}).catch(()=>{}),2000)`;
+    new Worker(URL.createObjectURL(new Blob([src], {type:'text/javascript'})));
+  } catch(_) { setInterval(() => fetch('/api/ping', {cache:'no-store'}).catch(()=>{}), 2000); }
+  window.addEventListener('pagehide', () => { try { navigator.sendBeacon('/api/bye'); } catch(_){} });
+}
+poll(); requestAnimationFrame(anim);
+
+})();
+</script>
+</body>
+</html>
