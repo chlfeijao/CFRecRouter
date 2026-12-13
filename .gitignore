@@ -1,0 +1,6 @@
+dist/
+runtime/
+CFRecRouter.exe
+*.pyc
+__pycache__/
+*.log

@@ -1,0 +1,23 @@
+CFRecRouter  ·  Rev. 4.0  ·  Synth Patch Vault
+Gravador ASIO · Player MIDI-SysEx · MIDI Router
+
+COMO USAR
+  · Dê dois cliques em CFRecRouter.exe. Não precisa instalar nada
+    (nem Python): tudo o que ele usa está nesta pasta.
+  · Abre numa janela própria do Chrome ou do Edge (necessários para o MIDI).
+  · Fechar essa janela encerra o programa (gravação em andamento é salva).
+  · Gravações: Músicas\Amostras (WAV 44,1 kHz / 24-bit / estéreo).
+  · Atalhos: Espaço = gravar/parar · P = tocar/pausar o Player · L = ouvir a gravação.
+  · Knobs: arraste para cima/baixo, roda do mouse ou clique nos lados.
+
+PORTÁTIL
+  · Copie a PASTA CFRecRouter inteira para onde quiser (pen drive, outro PC).
+  · O CFRecRouter.exe precisa das pastas "app" e "runtime" ao lado dele.
+  · Para um atalho na Área de Trabalho: botão direito no CFRecRouter.exe >
+    Mostrar mais opções > Enviar para > Área de trabalho (criar atalho).
+
+SE ALGO DER ERRADO
+  · "Diagnostico (abre com console).bat" abre o programa mostrando as mensagens.
+  · Registro de erros: %LOCALAPPDATA%\CFRecRouter\cfrecrouter.log
+  · Na primeira abertura o Windows pode avisar "editor desconhecido":
+    clique em "Mais informações" > "Executar assim mesmo".

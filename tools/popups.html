@@ -1,0 +1,40 @@
+<!-- opções do cabo -->
+<div class="pop" id="pop" hidden>
+  <div class="pop-title"><span class="dot"></span><span><b id="popIn"></b> → <b id="popOut"></b></span></div>
+  <label class="row"><span>Canal de saída</span><select id="popCh"></select></label>
+  <div class="row"><span>Transpor</span>
+    <div class="step"><button data-d="-12" title="−1 oitava">«</button><button data-d="-1" title="−1 semitom">−</button><output id="popTr">0</output><button data-d="1" title="+1 semitom">+</button><button data-d="12" title="+1 oitava">»</button></div>
+  </div>
+  <div class="row col2"><span>Bloquear nesta conexão</span>
+    <div class="tg" id="popBlk">
+      <button data-b="clk" title="Clock, Start/Stop, Song Position">Clock</button>
+      <button data-b="sx">SysEx</button>
+      <button data-b="at" title="Aftertouch de canal e polifônico">Aftertouch</button>
+      <button data-b="pc">Program</button>
+      <button data-b="pb">Pitch bend</button>
+    </div>
+  </div>
+  <div class="pop-foot"><button class="link" id="popReset">Restaurar padrão</button><button class="del" id="popDel">Desligar cabo</button></div>
+</div>
+
+<!-- perfil de envio da saída -->
+<div class="pop" id="pfPop" hidden style="--c:var(--amber)">
+  <div class="pop-title"><span class="dot"></span><span>Perfil de envio · <b id="pfOut"></b></span></div>
+  <label class="row"><span>Teclado</span><select id="pfSel"></select></label>
+  <div class="row"><span>Pausa após cada SysEx</span>
+    <div class="step"><button data-g="-10" title="−10 ms">−</button><output id="pfGap">0 ms</output><button data-g="10" title="+10 ms">+</button></div>
+  </div>
+  <label class="row"><span>Velocidade</span>
+    <select id="pfRate">
+      <option value="100">100% · 3.125 B/s</option><option value="75">75%</option><option value="50">50%</option>
+      <option value="25">25%</option><option value="10">10%</option>
+    </select>
+  </label>
+  <div class="tip" id="pfTip"></div>
+  <div class="pop-foot"><button class="link" id="pfReset">Voltar aos valores do perfil</button><span class="meta" id="pfEst"></span></div>
+</div>
+
+<div class="idle" id="idle" hidden>
+  <div class="box"><b>Roteamento ativo em outra janela</b>Esta janela ficou em pausa para não duplicar as mensagens MIDI.<br><button id="claim">Usar esta janela</button></div>
+</div>
+
