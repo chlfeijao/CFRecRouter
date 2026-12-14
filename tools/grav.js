@@ -4,7 +4,7 @@
 
 const $ = s => document.querySelector(s);   // local: não mexe no $ do Router
 const MIN_DB = -60;
-const TICKS = [-60,-48,-36,-24,-18,-12,-6,-3,0];
+const TICKS = [-60,-48,-36,-24,-18,-12,-6,0];
 let S = null, busy = false, lastFilesKey = '', lastDevKey = '', newName = null;
 const meter = { L:{disp:MIN_DB, hold:MIN_DB, holdT:0, raw:0}, R:{disp:MIN_DB, hold:MIN_DB, holdT:0, raw:0} };
 
@@ -119,9 +119,9 @@ let allRaw = [], allDisp = [], allLast = [];
 function pairLabel(i){
   const aud = S && S.deviceName && /audient/i.test(S.deviceName) && S.pairs >= 5;
   if (aud){
-    if (i === 0) return {lb:'Analógica', ty:'Entradas 1–2', full:'Analógica'};
+    if (i === 0) return {lb:'Analógica', ty:'Ent. 1–2', full:'Analógica'};
     if (i <= 4)  return {lb:`${2*i-1} – ${2*i}`, ty:'ADAT', full:`${2*i-1} – ${2*i}`};
-    if (i === 5 && S.pairs === 6) return {lb:'Loopback', ty:'Áudio do PC', full:'Loopback (áudio do PC)'};
+    if (i === 5 && S.pairs === 6) return {lb:'Loopback', ty:'PC', full:'Loopback (áudio do PC)'};
   }
   return {lb:`${2*i+1} – ${2*i+2}`, ty:'Entradas', full:`${2*i+1} – ${2*i+2}`};
 }
@@ -130,6 +130,7 @@ function buildMap(){
     h += `<button class="tile ${i===S.pair?'sel':''}" data-p="${i}"><div class="ty">${L.ty}</div><div class="lb">${L.lb}</div>
           <div class="mini"><div><i id="m${2*i}"></i></div><div><i id="m${2*i+1}"></i></div></div></button>`; }
   $('#map').innerHTML = h;
+  $('#map').style.setProperty('--np', Math.max(1, S ? S.pairs : 1));
   document.querySelectorAll('#rx .tile').forEach(b => b.onclick = () => selectPair(+b.dataset.p));
 }
 function selectPair(i){

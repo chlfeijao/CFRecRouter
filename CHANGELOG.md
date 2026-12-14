@@ -1,5 +1,11 @@
 # Version history
 
+## Rev. 4.2 — 2026-12-13
+- Panels keep a fixed size while in use. The status line under the meters no longer breaks into several lines on "SEM SINAL" (it was picking up the layout of the lower area, which shared the class name `.low`).
+- The ASIO driver error now appears over the input map instead of adding a row.
+- Input map always on one row, with full names; recordings list, Player/SysEx status lines and SysEx destinations have fixed heights.
+- Recorder columns share the width proportionally, so narrower windows don't squeeze the middle column; removed the overlapping "−3" scale label.
+
 ## Rev. 4.1 — 2026-12-13
 - Switching to another ASIO driver and back to the interface's own (e.g. Audient iD14) no longer fails with "Failed to load ASIO driver": PortAudio is restarted on every switch (it can only load one ASIO driver at a time) and the device is remembered by name. "Reconnect" also restarts PortAudio.
 - "Open folder" opens File Explorer with the last recording selected and brings that window to the front.

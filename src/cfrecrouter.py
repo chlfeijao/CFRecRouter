@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 # -*- coding: utf-8 -*-
 """
-CFRecRouter — Rev. 4.1 — Synth Patch Vault
+CFRecRouter — Rev. 4.2 — Synth Patch Vault
 Gravador ASIO · Player MIDI-SysEx · MIDI Router — motor local + interface HTML.
 
 Grava em ASIO (ex.: Audient iD14), estéreo, 44,1 kHz, WAV 24-bit, direto em
@@ -857,7 +857,7 @@ def main():
     if not a.manter_aberto:
         threading.Thread(target=watchdog, daemon=True).start()
     print("=" * 60)
-    print(" CFRecRouter  ·  Rev. 4.1  ·  Synth Patch Vault")
+    print(" CFRecRouter  ·  Rev. 4.2  ·  Synth Patch Vault")
     print(f" Dispositivo : {ENGINE._dev()['name'] if ENGINE._dev() else '—'}")
     print(f" Formato     : WAV {SR} Hz / 24-bit / estéreo")
     print(f" Pasta       : {ENGINE.folder}")

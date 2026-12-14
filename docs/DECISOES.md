@@ -74,6 +74,8 @@ Método útil para próximas análises: comparar cada ciclo da onda com o vizinh
 
 **Atalhos:** Espaço = gravar/parar, P = tocar/pausar o Player, L = ouvir a gravação. O Espaço era do Player antes da junção e passou para o gravador.
 
+**Tamanho fixo (Rev. 4.2, pedido do usuário):** nenhum painel pode mudar de altura durante o uso, exceto o patchbay do MIDI Router, que cresce com as entradas e saídas disponíveis. Textos eventuais (status, avisos, erros) ficam em linhas de altura fixa, cortados com "…", ou aparecem por cima de outra área (o erro do driver cobre o mapa de entradas). Listas têm altura fixa e rolam. Ao criar uma classe CSS nova, conferir se o nome já existe: `.low` era ao mesmo tempo o estado "sem sinal" e a área de baixo da tela, e isso quebrava a faixa de status em três linhas. Teste: medir a altura de `#rx`, `#plCard` e `#sxCard` com sinal, sem sinal, com erro e com a lista cheia.
+
 **Fonte:** Bahnschrift (do Windows), que lembra serigrafia DIN de equipamento.
 
 **Ícone do painel em alta resolução** (Rev. 4.1): 116 px na tela, imagem de 348 px.

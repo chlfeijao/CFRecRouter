@@ -1,16 +1,16 @@
 # Propriedades do CFRecRouter.exe (botão direito > Propriedades > Detalhes)
 VSVersionInfo(
-  ffi=FixedFileInfo(filevers=(4, 1, 0, 0), prodvers=(4, 1, 0, 0), mask=0x3f, flags=0x0, OS=0x40004, fileType=0x1, subtype=0x0, date=(0, 0)),
+  ffi=FixedFileInfo(filevers=(4, 2, 0, 0), prodvers=(4, 2, 0, 0), mask=0x3f, flags=0x0, OS=0x40004, fileType=0x1, subtype=0x0, date=(0, 0)),
   kids=[
     StringFileInfo([StringTable('041604B0', [
       StringStruct('CompanyName', 'Synth Patch Vault'),
       StringStruct('FileDescription', 'CFRecRouter - Gravador ASIO, Player MIDI-SysEx e MIDI Router'),
-      StringStruct('FileVersion', '4.1.0.0'),
+      StringStruct('FileVersion', '4.2.0.0'),
       StringStruct('InternalName', 'CFRecRouter'),
       StringStruct('LegalCopyright', 'Synth Patch Vault'),
       StringStruct('OriginalFilename', 'CFRecRouter.exe'),
       StringStruct('ProductName', 'CFRecRouter'),
-      StringStruct('ProductVersion', '4.1')])]),
+      StringStruct('ProductVersion', '4.2')])]),
     VarFileInfo([VarStruct('Translation', [0x0416, 1200])])
   ]
 )

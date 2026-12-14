@@ -1,4 +1,4 @@
-CFRecRouter  ·  Rev. 4.1  ·  Synth Patch Vault
+CFRecRouter  ·  Rev. 4.2  ·  Synth Patch Vault
 Gravador ASIO · Player MIDI-SysEx · MIDI Router
 
 COMO USAR
